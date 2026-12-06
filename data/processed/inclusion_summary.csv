@@ -1,0 +1,11 @@
+,train,test
+all films,3000,4398
+history only (before window),609,917
+in study window,2391,3480
+  budget unknown (0),598,913
+  budget tiny (< $10k),17,30
+  credible budget (slate pool / planner),1776,2537
+  credits missing,13,16
+  missing release date,0,1
+  revenue tiny (< $10k),79,0
+"  multiple / hit analysis (credible budget, revenue >= $10k)",1754,0

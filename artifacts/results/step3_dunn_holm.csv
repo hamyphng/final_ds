@@ -1,0 +1,19 @@
+A,B,median A,median B,p (Holm),test
+Comedy,Drama / Romance,2.12x,1.50x,0.06195022091579157,family
+Drama / Romance,Thriller / Horror,1.50x,2.00x,0.09253934853701928,family
+Action / Adventure / Sci-Fi,Comedy,1.63x,2.12x,0.1916983810901779,family
+Action / Adventure / Sci-Fi,Thriller / Horror,1.63x,2.00x,0.2425865377279917,family
+Action / Adventure / Sci-Fi,Other,1.63x,1.11x,1.0,family
+Action / Adventure / Sci-Fi,Family / Animation,1.63x,2.40x,1.0,family
+Comedy,Family / Animation,2.12x,2.40x,1.0,family
+Action / Adventure / Sci-Fi,Drama / Romance,1.63x,1.50x,1.0,family
+Comedy,Other,2.12x,1.11x,1.0,family
+Comedy,Thriller / Horror,2.12x,2.00x,1.0,family
+Drama / Romance,Family / Animation,1.50x,2.40x,1.0,family
+Drama / Romance,Other,1.50x,1.11x,1.0,family
+Family / Animation,Other,2.40x,1.11x,1.0,family
+Family / Animation,Thriller / Horror,2.40x,2.00x,1.0,family
+Other,Thriller / Horror,1.11x,2.00x,1.0,family
+High,Low,1.81x,1.85x,1.0,tier
+High,Mid,1.81x,1.59x,1.0,tier
+Low,Mid,1.85x,1.59x,1.0,tier

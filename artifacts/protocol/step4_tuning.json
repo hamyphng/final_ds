@@ -1,0 +1,53 @@
+{
+  "plan_revision": 9,
+  "folds": [
+    [
+      2002,
+      [
+        2003,
+        2004
+      ]
+    ],
+    [
+      2004,
+      [
+        2005,
+        2006
+      ]
+    ],
+    [
+      2006,
+      [
+        2007,
+        2007
+      ]
+    ]
+  ],
+  "ridge_alpha": 300.0,
+  "lgbm_params": {
+    "objective": "regression",
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_lambda": 1.0,
+    "learning_rate": 0.03,
+    "verbose": -1,
+    "n_jobs": 2,
+    "random_state": 42,
+    "num_leaves": 2,
+    "min_child_samples": 10,
+    "n_estimators": 1000
+  },
+  "tuning_rmsle": {
+    "benchmark": 2.8446157989442185,
+    "budget_only": 2.7385481146723945,
+    "ridge": 2.5699086490970444,
+    "lgbm": 2.5260974867366364
+  },
+  "grid_edges": {
+    "ridge alpha at grid edge": false,
+    "lgbm num_leaves at grid edge": true,
+    "lgbm min_child_samples at grid edge": true,
+    "lgbm n_estimators at grid edge": true
+  }
+}

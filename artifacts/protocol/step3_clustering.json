@@ -1,0 +1,43 @@
+{
+  "plan_revision": 9,
+  "warm_start": true,
+  "selection_period": "1990\u20132007",
+  "n_films": 1252,
+  "family_rule": "family_first",
+  "genre_rule_frozen": false,
+  "inputs": [
+    "log_budget_2017",
+    "n_genres",
+    "runtime",
+    "month_sin",
+    "month_cos",
+    "budget_missing",
+    "fam_action_adventure_sci_fi",
+    "fam_comedy",
+    "fam_drama_romance",
+    "fam_thriller_horror",
+    "fam_family_animation",
+    "fam_other",
+    "is_sequel",
+    "summer",
+    "holiday",
+    "lang_en",
+    "us_production",
+    "major_studio",
+    "dir_no_history",
+    "credits_missing"
+  ],
+  "pca_components": 14,
+  "method": "kmeans",
+  "k": 5,
+  "within_method_winners": [
+    {
+      "method": "kmeans",
+      "k": 5,
+      "silhouette": 0.17399853686769715,
+      "bic": NaN,
+      "median_ari": 0.7529739150607029,
+      "min_share": 0.13258785942492013
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+column,dtype,json_like,missing_train_pct,missing_test_pct,n_unique_train,example,plan_use
+id,int64,False,0.0,0.0,3000,1,Key
+belongs_to_collection,str,True,79.9,80.1,422,"[{'id': 313576, 'name': 'Hot Tub Time Machine Collection', 'poster_path': '/iEhb",Main: is_sequel / collection history (>= 28 days earlier)
+budget,int64,False,0.0,0.0,406,14000000,Main: log budget (2017 $) + budget_missing; slate cost
+genres,str,True,0.2,0.4,872,"[{'id': 35, 'name': 'Comedy'}]","Main: 20 indicators, primary genre, family"
+homepage,str,False,68.5,67.7,941,http://sonyclassics.com/whiplash/,Excluded
+imdb_id,str,False,0.0,0.0,3000,tt2637294,Key; year cross-check
+original_language,str,False,0.0,0.0,36,en,Main
+original_title,str,False,0.0,0.0,2975,Hot Tub Time Machine 2,Display only
+overview,str,False,0.3,0.3,2992,"When Lou, who has become the ""father of the Internet,"" is shot by an unknown ass",Excluded
+popularity,float64,False,0.0,0.0,2999,6.575393,Excluded (scrape-time)
+poster_path,str,False,0.0,0.0,2999,/tQtWuwvMf0hCc2QR2tkolwl7c3c.jpg,Excluded
+production_companies,str,True,5.2,5.9,2383,"[{'name': 'Paramount Pictures', 'id': 4}, {'name': 'United Artists', 'id': 60}, ","Main: major-studio flag (aliases normalised), count"
+production_countries,str,True,1.8,2.3,321,"[{'iso_3166_1': 'US', 'name': 'United States of America'}]",Main
+release_date,str,False,0.0,0.0,2398,2/20/15,Main: timing features
+runtime,float64,False,0.1,0.1,139,93.0,Main
+spoken_languages,str,True,0.7,1.0,401,"[{'iso_639_1': 'en', 'name': 'English'}]",Main
+status,str,False,0.0,0.0,2,Released,Excluded
+tagline,str,False,19.9,19.6,2400,The Laws of Space and Time are About to be Violated.,Excluded
+title,str,False,0.0,0.1,2969,Hot Tub Time Machine 2,Display only
+Keywords,str,True,9.2,8.9,2648,"[{'id': 4379, 'name': 'time travel'}, {'id': 9663, 'name': 'sequel'}, {'id': 118",Excluded (post-release curation)
+cast,str,True,0.4,0.3,2975,"[{'cast_id': 4, 'character': 'Lou', 'credit_id': '52fe4ee7c3a36847f82afae7', 'ge",Main: top-3 billed track record; size -> Extended only
+crew,str,True,0.5,0.5,2984,"[{'credit_id': '59ac067c92514107af02c8c8', 'department': 'Directing', 'gender': ",Main: director track record; size -> Extended only
+revenue,int64,False,0.0,,2850,12314651,Target only

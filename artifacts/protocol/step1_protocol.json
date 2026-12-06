@@ -1,0 +1,194 @@
+{
+  "plan_revision": 8,
+  "written": "2026-12-06T21:53:27",
+  "frozen": false,
+  "random_state": 42,
+  "study_window": [
+    1990,
+    2017
+  ],
+  "pre_window_films": "history source only",
+  "two_digit_year_rule": "yy > 17 -> 19yy else 20yy, then manual check",
+  "year_check": {
+    "flagged": 50,
+    "confirmed": 0,
+    "year_changed": 0
+  },
+  "primary_genre_rule": "pending spot-check",
+  "genre_spotcheck": {
+    "status": "pending",
+    "filled": 0,
+    "of": 30
+  },
+  "company_aliases": {
+    "candidates": 145,
+    "confirmed": 0
+  },
+  "tuning_folds": [
+    {
+      "fit": "1990\u20132002",
+      "validate": "2003\u20132004",
+      "n_fit": 777,
+      "n_val": 157,
+      "ok": true
+    },
+    {
+      "fit": "1990\u20132004",
+      "validate": "2005\u20132006",
+      "n_fit": 934,
+      "n_val": 213,
+      "ok": true
+    },
+    {
+      "fit": "1990\u20132006",
+      "validate": "2007\u20132007",
+      "n_fit": 1147,
+      "n_val": 105,
+      "ok": true
+    }
+  ],
+  "origins": [
+    {
+      "origin": 1,
+      "planner": "A",
+      "fit_end": 2007,
+      "calib": [
+        2008,
+        2009
+      ],
+      "eval": [
+        2010,
+        2011
+      ]
+    },
+    {
+      "origin": 2,
+      "planner": "B",
+      "fit_end": 2009,
+      "calib": [
+        2010,
+        2011
+      ],
+      "eval": [
+        2012,
+        2013
+      ]
+    },
+    {
+      "origin": 3,
+      "planner": "C",
+      "fit_end": 2011,
+      "calib": [
+        2012,
+        2013
+      ],
+      "eval": [
+        2014,
+        2015
+      ]
+    },
+    {
+      "origin": 4,
+      "planner": "D",
+      "fit_end": 2013,
+      "calib": [
+        2014,
+        2015
+      ],
+      "eval": [
+        2016,
+        2017
+      ]
+    }
+  ],
+  "block_counts": [
+    {
+      "origin": 1,
+      "role": "calib",
+      "years": "2008\u20132009",
+      "n_all": 207,
+      "n_credible": 163,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 1,
+      "role": "eval",
+      "years": "2010\u20132011",
+      "n_all": 250,
+      "n_credible": 193,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 2,
+      "role": "calib",
+      "years": "2010\u20132011",
+      "n_all": 250,
+      "n_credible": 193,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 2,
+      "role": "eval",
+      "years": "2012\u20132013",
+      "n_all": 266,
+      "n_credible": 182,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 3,
+      "role": "calib",
+      "years": "2012\u20132013",
+      "n_all": 266,
+      "n_credible": 182,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 3,
+      "role": "eval",
+      "years": "2014\u20132015",
+      "n_all": 251,
+      "n_credible": 167,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 4,
+      "role": "calib",
+      "years": "2014\u20132015",
+      "n_all": 251,
+      "n_credible": 167,
+      "all >= 150": true,
+      "credible >= 150": true
+    },
+    {
+      "origin": 4,
+      "role": "eval",
+      "years": "2016\u20132017",
+      "n_all": 165,
+      "n_credible": 125,
+      "all >= 150": true,
+      "credible >= 150": false
+    }
+  ],
+  "planner_counts": {
+    "model A (origin 1) scores 2010\u20132011": 273,
+    "model B (origin 2) scores 2012\u20132013": 249,
+    "model C (origin 3) scores 2014\u20132015": 257,
+    "model D (origin 4) scores 2016\u20132017": 180,
+    "excluded: credible candidates before 2010": 2193,
+    "forward model E: fit <= 2015": 2226,
+    "forward model E: calibrate 2016\u20132017": 165
+  },
+  "checklist": {
+    "year_check_confirmed": false,
+    "genre_spotcheck_scored": false,
+    "company_aliases_reviewed": "False",
+    "folds_meet_minimum": true,
+    "blocks_all_films_ge_150": true
+  }
+}

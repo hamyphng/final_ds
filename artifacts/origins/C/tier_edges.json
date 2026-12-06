@@ -1,0 +1,11 @@
+{
+  "fit_end": 2011,
+  "low_mid": 17012118.865898397,
+  "mid_high": 48257351.54183865,
+  "labels": {
+    "Low": "Low (< $17M)",
+    "Mid": "Mid ($17M–$48M)",
+    "High": "High (≥ $48M)",
+    "Unknown": "Unknown budget"
+  }
+}
