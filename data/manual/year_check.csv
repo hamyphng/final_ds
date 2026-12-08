@@ -1,51 +1,51 @@
 file,id,imdb_id,title,release_date,year_raw,flags,imdb_url,confirmed_year,note
-train,391,tt2550838,The Worst Christmas of My Life,12/22/12,2012,runtime<40,https://www.imdb.com/title/tt2550838,,
-train,519,tt0451279,Wonder Woman,5/30/17,2017,no_cast_crew,https://www.imdb.com/title/tt0451279,,
-train,592,tt0768690,А поутру они проснулись,12/4/03,2003,runtime<40,https://www.imdb.com/title/tt0768690,,
-train,606,tt0004972,The Birth of a Nation,2/8/15,2015,imdb_id<100000,https://www.imdb.com/title/tt0004972,,
-train,681,tt0319262,The Day After Tomorrow,5/26/04,2004,no_cast_crew,https://www.imdb.com/title/tt0319262,,
-train,907,tt1345836,The Dark Knight Rises,7/16/12,2012,no_cast_crew,https://www.imdb.com/title/tt1345836,,
-train,925,tt2604346,¿Quién mató a Bambi?,11/15/13,2013,runtime<40,https://www.imdb.com/title/tt2604346,,
-train,935,tt4425200,John Wick: Chapter 2,2/8/17,2017,no_cast_crew,https://www.imdb.com/title/tt4425200,,
-train,978,tt2076251,La peggior settimana della mia vita,10/27/11,2011,runtime<40,https://www.imdb.com/title/tt2076251,,
-train,1542,tt3805180,All at Once,6/5/14,2014,runtime<40,https://www.imdb.com/title/tt3805180,,
-train,1618,tt0364961,The Assassination of Richard Nixon,5/17/04,2004,no_cast_crew,https://www.imdb.com/title/tt0364961,,
-train,1784,tt3315342,Logan,2/28/17,2017,no_cast_crew,https://www.imdb.com/title/tt3315342,,
-train,1875,tt1133617,Missing,1/1/07,2007,runtime<40,https://www.imdb.com/title/tt1133617,,
-train,2015,tt0993846,The Wolf of Wall Street,12/25/13,2013,no_cast_crew,https://www.imdb.com/title/tt0993846,,
-train,2151,tt0477337,Mechenosets,10/12/06,2006,runtime<40,https://www.imdb.com/title/tt0477337,,
-train,2227,tt0006333,"20,000 Leagues Under the Sea",12/24/16,2016,imdb_id<100000,https://www.imdb.com/title/tt0006333,,
-train,2385,tt0266078,Yolngu Boy,3/22/01,2001,no_cast_crew,https://www.imdb.com/title/tt0266078,,
-train,2449,tt0179626,15 Minutes,3/1/01,2001,no_cast_crew,https://www.imdb.com/title/tt0179626,,
-train,2499,tt1620549,Hooked on the Game 2. The Next Level,4/15/10,2010,runtime<40,https://www.imdb.com/title/tt1620549,,
-train,2519,tt0960144,You Don't Mess with the Zohan,6/5/08,2008,no_cast_crew,https://www.imdb.com/title/tt0960144,,
-train,2624,tt2239822,Valerian and the City of a Thousand Planets,7/20/17,2017,no_cast_crew,https://www.imdb.com/title/tt2239822,,
-train,2646,tt3956312,My Old Classmate,4/25/14,2014,runtime<40,https://www.imdb.com/title/tt3956312,,
-train,2786,tt0278675,Revelation,4/12/01,2001,runtime<40,https://www.imdb.com/title/tt0278675,,
-train,2866,tt2456720,Tutto tutto niente niente,11/30/12,2012,runtime<40,https://www.imdb.com/title/tt2456720,,
-train,2884,tt0443701,The X Files: I Want to Believe,7/24/08,2008,no_cast_crew,https://www.imdb.com/title/tt0443701,,
-train,2966,tt1707386,Les Misérables,12/18/12,2012,no_cast_crew,https://www.imdb.com/title/tt1707386,,
-test,3229,tt0287978,Daredevil,2/14/03,2003,no_cast_crew,https://www.imdb.com/title/tt0287978,,
-test,3760,tt1336608,Rock of Ages,6/13/12,2012,no_cast_crew,https://www.imdb.com/title/tt1336608,,
-test,3813,tt0005078,The Cheat,12/13/15,2015,imdb_id<100000,https://www.imdb.com/title/tt0005078,,
-test,4074,tt2321513,Shikshanachya Aaicha Gho,1/15/10,2010,runtime<40,https://www.imdb.com/title/tt2321513,,
-test,4431,tt1224449,Plus one,8/21/08,2008,runtime<40,https://www.imdb.com/title/tt1224449,,
-test,4935,tt0369610,Jurassic World,6/9/15,2015,no_cast_crew,https://www.imdb.com/title/tt0369610,,
-test,5119,tt3121604,Duniyadari,7/19/14,2014,no_cast_crew,https://www.imdb.com/title/tt3121604,,
-test,5214,tt1164092,Praying With Lior,6/17/08,2008,no_cast_crew,https://www.imdb.com/title/tt1164092,,
-test,5463,tt3183660,Fantastic Beasts and Where to Find Them,11/16/16,2016,no_cast_crew,https://www.imdb.com/title/tt3183660,,
-test,5520,tt1620464,Glukhar v kino,5/6/10,2010,no_cast_crew;runtime<40,https://www.imdb.com/title/tt1620464,,
-test,5650,tt0298814,The Core,3/28/03,2003,no_cast_crew,https://www.imdb.com/title/tt0298814,,
-test,5758,tt0944114,The Matriarch,9/14/07,2007,no_cast_crew,https://www.imdb.com/title/tt0944114,,
-test,5762,tt0296572,The Chronicles of Riddick,6/11/04,2004,no_cast_crew,https://www.imdb.com/title/tt0296572,,
-test,5804,tt0796366,Star Trek,5/6/09,2009,no_cast_crew,https://www.imdb.com/title/tt0796366,,
-test,5845,tt4216934,Frau Müller muss weg!,1/15/15,2015,runtime<40,https://www.imdb.com/title/tt4216934,,
-test,5849,tt0409527,Shabd,2/4/05,2005,runtime<40,https://www.imdb.com/title/tt0409527,,
-test,5967,tt5013056,Dunkirk,7/19/17,2017,no_cast_crew,https://www.imdb.com/title/tt5013056,,
-test,6414,tt0198781,"Monsters, Inc.",11/1/01,2001,no_cast_crew,https://www.imdb.com/title/tt0198781,,
-test,6479,tt0433035,Real Steel,9/28/11,2011,no_cast_crew,https://www.imdb.com/title/tt0433035,,
-test,6515,tt1648190,The Dark Tower,8/3/17,2017,no_cast_crew,https://www.imdb.com/title/tt1648190,,
-test,6526,tt4196776,Jason Bourne,7/27/16,2016,no_cast_crew,https://www.imdb.com/title/tt4196776,,
-test,6804,tt0447890,Chaahat Ek Nasha...,2/11/05,2005,runtime<40,https://www.imdb.com/title/tt0447890,,
-test,6924,tt0278475,Haunted Castle,2/23/01,2001,runtime<40,https://www.imdb.com/title/tt0278475,,
-test,7321,tt1190905,El truco del manco,11/7/08,2008,runtime<40,https://www.imdb.com/title/tt1190905,,
+train,391,tt2550838,The Worst Christmas of My Life,12/22/12,2012,runtime<40,https://www.imdb.com/title/tt2550838, 2012,checked
+train,519,tt0451279,Wonder Woman,5/30/17,2017,no_cast_crew,https://www.imdb.com/title/tt0451279, 2017,checked
+train,592,tt0768690,А поутру они проснулись,12/4/03,2003,runtime<40,https://www.imdb.com/title/tt0768690, 2003,checked
+train,606,tt0004972,The Birth of a Nation,2/8/15,2015,imdb_id<100000,https://www.imdb.com/title/tt0004972, 1915,wrong date
+train,681,tt0319262,The Day After Tomorrow,5/26/04,2004,no_cast_crew,https://www.imdb.com/title/tt0319262, 2004,checked
+train,907,tt1345836,The Dark Knight Rises,7/16/12,2012,no_cast_crew,https://www.imdb.com/title/tt1345836, 2012,checked
+train,925,tt2604346,¿Quién mató a Bambi?,11/15/13,2013,runtime<40,https://www.imdb.com/title/tt2604346, 2013,checked
+train,935,tt4425200,John Wick: Chapter 2,2/8/17,2017,no_cast_crew,https://www.imdb.com/title/tt4425200, 2017,checked
+train,978,tt2076251,La peggior settimana della mia vita,10/27/11,2011,runtime<40,https://www.imdb.com/title/tt2076251, 2011,checked
+train,1542,tt3805180,All at Once,6/5/14,2014,runtime<40,https://www.imdb.com/title/tt3805180, 2014,checked
+train,1618,tt0364961,The Assassination of Richard Nixon,5/17/04,2004,no_cast_crew,https://www.imdb.com/title/tt0364961, 2004,checked
+train,1784,tt3315342,Logan,2/28/17,2017,no_cast_crew,https://www.imdb.com/title/tt3315342, 2017,checked
+train,1875,tt1133617,Missing,1/1/07,2007,runtime<40,https://www.imdb.com/title/tt1133617, 2007,checked
+train,2015,tt0993846,The Wolf of Wall Street,12/25/13,2013,no_cast_crew,https://www.imdb.com/title/tt0993846, 2013,checked
+train,2151,tt0477337,Mechenosets,10/12/06,2006,runtime<40,https://www.imdb.com/title/tt0477337, 2006,checked
+train,2227,tt0006333,"20,000 Leagues Under the Sea",12/24/16,2016,imdb_id<100000,https://www.imdb.com/title/tt0006333, 1916,wrong date
+train,2385,tt0266078,Yolngu Boy,3/22/01,2001,no_cast_crew,https://www.imdb.com/title/tt0266078, 2001,checked
+train,2449,tt0179626,15 Minutes,3/1/01,2001,no_cast_crew,https://www.imdb.com/title/tt0179626, 2001,checked
+train,2499,tt1620549,Hooked on the Game 2. The Next Level,4/15/10,2010,runtime<40,https://www.imdb.com/title/tt1620549, 2010,checked
+train,2519,tt0960144,You Don't Mess with the Zohan,6/5/08,2008,no_cast_crew,https://www.imdb.com/title/tt0960144, 2008,checked
+train,2624,tt2239822,Valerian and the City of a Thousand Planets,7/20/17,2017,no_cast_crew,https://www.imdb.com/title/tt2239822, 2017,checked
+train,2646,tt3956312,My Old Classmate,4/25/14,2014,runtime<40,https://www.imdb.com/title/tt3956312, 2014,checked
+train,2786,tt0278675,Revelation,4/12/01,2001,runtime<40,https://www.imdb.com/title/tt0278675, 2001,checked
+train,2866,tt2456720,Tutto tutto niente niente,11/30/12,2012,runtime<40,https://www.imdb.com/title/tt2456720, 2012,checked
+train,2884,tt0443701,The X Files: I Want to Believe,7/24/08,2008,no_cast_crew,https://www.imdb.com/title/tt0443701, 2008,checked
+train,2966,tt1707386,Les Misérables,12/18/12,2012,no_cast_crew,https://www.imdb.com/title/tt1707386, 2012,checked
+test,3229,tt0287978,Daredevil,2/14/03,2003,no_cast_crew,https://www.imdb.com/title/tt0287978, 2003,checked
+test,3760,tt1336608,Rock of Ages,6/13/12,2012,no_cast_crew,https://www.imdb.com/title/tt1336608, 2012,checked
+test,3813,tt0005078,The Cheat,12/13/15,2015,imdb_id<100000,https://www.imdb.com/title/tt0005078, 1915,wrong date
+test,4074,tt2321513,Shikshanachya Aaicha Gho,1/15/10,2010,runtime<40,https://www.imdb.com/title/tt2321513, 2010,checked
+test,4431,tt1224449,Plus one,8/21/08,2008,runtime<40,https://www.imdb.com/title/tt1224449, 2008,checked
+test,4935,tt0369610,Jurassic World,6/9/15,2015,no_cast_crew,https://www.imdb.com/title/tt0369610,2015,checked
+test,5119,tt3121604,Duniyadari,7/19/14,2014,no_cast_crew,https://www.imdb.com/title/tt3121604, 2013,checked
+test,5214,tt1164092,Praying With Lior,6/17/08,2008,no_cast_crew,https://www.imdb.com/title/tt1164092, 2008,checked
+test,5463,tt3183660,Fantastic Beasts and Where to Find Them,11/16/16,2016,no_cast_crew,https://www.imdb.com/title/tt3183660, 2016,checked
+test,5520,tt1620464,Glukhar v kino,5/6/10,2010,no_cast_crew;runtime<40,https://www.imdb.com/title/tt1620464, 2010,checked
+test,5650,tt0298814,The Core,3/28/03,2003,no_cast_crew,https://www.imdb.com/title/tt0298814, 2003,checked
+test,5758,tt0944114,The Matriarch,9/14/07,2007,no_cast_crew,https://www.imdb.com/title/tt0944114, 2007,checked
+test,5762,tt0296572,The Chronicles of Riddick,6/11/04,2004,no_cast_crew,https://www.imdb.com/title/tt0296572, 2004,checked
+test,5804,tt0796366,Star Trek,5/6/09,2009,no_cast_crew,https://www.imdb.com/title/tt0796366, 2009,checked
+test,5845,tt4216934,Frau Müller muss weg!,1/15/15,2015,runtime<40,https://www.imdb.com/title/tt4216934, 2015,checked
+test,5849,tt0409527,Shabd,2/4/05,2005,runtime<40,https://www.imdb.com/title/tt0409527, 2005,checked
+test,5967,tt5013056,Dunkirk,7/19/17,2017,no_cast_crew,https://www.imdb.com/title/tt5013056, 2017,checked
+test,6414,tt0198781,"Monsters, Inc.",11/1/01,2001,no_cast_crew,https://www.imdb.com/title/tt0198781, 2001,checked
+test,6479,tt0433035,Real Steel,9/28/11,2011,no_cast_crew,https://www.imdb.com/title/tt0433035, 2011,checked
+test,6515,tt1648190,The Dark Tower,8/3/17,2017,no_cast_crew,https://www.imdb.com/title/tt1648190, 2017,checked
+test,6526,tt4196776,Jason Bourne,7/27/16,2016,no_cast_crew,https://www.imdb.com/title/tt4196776, 2016,checked
+test,6804,tt0447890,Chaahat Ek Nasha...,2/11/05,2005,runtime<40,https://www.imdb.com/title/tt0447890, 2005,checked
+test,6924,tt0278475,Haunted Castle,2/23/01,2001,runtime<40,https://www.imdb.com/title/tt0278475, 2001,checked
+test,7321,tt1190905,El truco del manco,11/7/08,2008,runtime<40,https://www.imdb.com/title/tt1190905, 2008,checked

@@ -1,6 +1,6 @@
 {
   "plan_revision": 8,
-  "written": "2026-12-08T16:34:15",
+  "written": "2026-12-09T02:38:42",
   "frozen": false,
   "random_state": 42,
   "study_window": [
@@ -11,14 +11,16 @@
   "two_digit_year_rule": "yy > 17 -> 19yy else 20yy, then manual check",
   "year_check": {
     "flagged": 50,
-    "confirmed": 0,
-    "year_changed": 0
+    "confirmed": 50,
+    "year_changed": 4
   },
-  "primary_genre_rule": "pending spot-check",
+  "primary_genre_rule": "first_listed",
   "genre_spotcheck": {
-    "status": "pending",
-    "filled": 0,
-    "of": 30
+    "status": "done",
+    "disagree": 10,
+    "disagree_priority": 11,
+    "of": 30,
+    "rule": "first_listed"
   },
   "company_aliases": {
     "candidates": 145,
@@ -185,9 +187,9 @@
     "forward model E: calibrate 2016\u20132017": 165
   },
   "checklist": {
-    "year_check_confirmed": false,
-    "genre_spotcheck_scored": false,
-    "company_aliases_reviewed": "False",
+    "year_check_confirmed": true,
+    "genre_spotcheck_scored": true,
+    "company_aliases_reviewed": false,
     "folds_meet_minimum": true,
     "blocks_all_films_ge_150": true
   }

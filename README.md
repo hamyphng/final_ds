@@ -9,7 +9,7 @@ The project builds a **decision support system (DSS)** for a studio slate commit
 3. **Prescribes** a budget-constrained slate (0–1 knapsack) and tests retrospectively whether forecast-ranked slates beat simpler rankings.
 4. **Supports the decision** in a Streamlit *Slate Planner*. It offers three risk stances, investment policies (mandatory, flexible, or no-go allowed) and what-if analysis.
 
-The full protocol is in [final_plan.md](final_plan.md) (Revision 10), and it takes precedence over this README.
+The full protocol is in [final_plan.md](final_plan.md) (Revision 11), and it takes precedence over this README.
 
 **Status:** Steps 1–5 run end to end as an **8-stage notebook pipeline** (section 2), plus a stage of post-hoc experiments. One command runs everything: `python run_pipeline.py`. The scope stops at evaluation. Steps 6–8 (slate optimization, robustness, the Streamlit app) are planned but not built. All results are provisional until the manual sheets in `data/manual/` are filled in and the Step 1 protocol is frozen.
 
@@ -93,7 +93,7 @@ The notebooks follow the order of Andrej Karpathy's [*A Recipe for Training Neur
 ```
 final_proj/
 ├── README.md                  this file
-├── final_plan.md              full protocol, Revision 10 (source of truth)
+├── final_plan.md              full protocol, Revision 11 (source of truth)
 ├── requirements.txt           pinned for Python 3.11 / 3.12 (PuLP 2.x for the bundled CBC solver)
 │
 ├── data/
@@ -177,7 +177,7 @@ Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 1. **`data/manual/year_check.csv`:** look up each film on IMDb and fill in `confirmed_year`. Three are real 1915–16 films.
 2. **`data/manual/genre_spotcheck.csv`:** fill in `wikipedia_genre` and `wikipedia_family` from Wikipedia, without looking at TMDB.
 3. **`data/manual/company_aliases.csv`:** set `confirmed = yes` for real duplicates, and leave false matches blank.
-4. **`data/manual/money_review.csv`** (150 rows): fill in `corrected_value` only where the error is clear. `suggested_value` is a hint only.
+4. **`data/manual/money_review.csv`** (150 rows): fill in `corrected_value` only where the error is clear. `suggested_value` is a hint only. **Decision: left blank.** Accepting every hint turned obscure films into blockbusters (revenues of $500–900M), so no money value is changed.
 
 Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.py`.
 
@@ -199,7 +199,7 @@ Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.p
 
 ## 6. Results so far (provisional)
 
-These results use the provisional genre rule (`family_first`), and the manual sheets are not yet filled in. The details are in each notebook's findings section.
+Genre families use the first-listed rule (`family_first`), confirmed by the genre spot-check (Revision 11). The year check is done (4 release years corrected). The money review was left blank on purpose (see the manual-sheet notes). Only the company aliases are still open. The details are in each notebook's findings section.
 
 **Step 3: segmentation.**
 
@@ -219,17 +219,17 @@ These results use the provisional genre rule (`family_first`), and the manual sh
 
 * Tuning picks Ridge with α = 300 and an additive LightGBM (stumps, 1,000 trees).
 * Budget dominates SHAP.
-* Duan smearing factors are large (2.6–7).
+* Duan smearing factors are large (2.6–5.6 for LightGBM).
 
 **Step 5: evaluation over 4 blocks, 2010–17.**
 
 | Metric | Result |
 |---|---|
 | RMSLE: LightGBM vs historical benchmark | Better in 4 of 4 blocks; Δ RMSLE −0.53 → −0.10, shrinking over time |
-| RMSLE: LightGBM vs budget-only | Better in 4 of 4 blocks |
+| RMSLE: LightGBM vs budget-only | Better in 3 of 4 blocks (2014–15: +0.004) |
 | RMSLE: LightGBM vs Ridge | Better in 3 of 4 blocks |
 | Spearman ρ | 0.77–0.81 |
-| Credible-budget films (slate pool) | LightGBM ≈ budget-only (pooled RMSLE 1.88 vs 1.89) |
+| Credible-budget films (slate pool) | LightGBM ≈ budget-only (pooled RMSLE 1.881 vs 1.878) |
 | Minimal → main feature range | RMSLE 3.02 → 2.41, almost all of it from budget |
 | 80% conformal coverage | 81% pooled (76–88% by block) |
 | 75% lower bound | 73% (66% in 2010–11) |

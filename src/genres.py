@@ -21,7 +21,7 @@ PRIORITY_ORDER = [
 ALL_GENRES = sorted(PRIORITY_ORDER)
 
 SPOTCHECK_N = 30
-SPOTCHECK_MAX_DISAGREE = 9  # switch to PRIORITY_ORDER if more than 9 of 30 disagree
+SPOTCHECK_MAX_DISAGREE = 9  # switch to PRIORITY_ORDER if more than 9 of 30 disagree and the fallback disagrees less (Revision 11)
 
 
 def primary_first_listed(genre_names: list[str]) -> str | None:

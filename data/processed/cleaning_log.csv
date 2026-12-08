@@ -1,1 +1,5 @@
 file,id,field,old,new,rule,source
+train,606,year,2015,1915,4.4-3 two-digit year,data/manual/year_check.csv
+train,2227,year,2016,1916,4.4-3 two-digit year,data/manual/year_check.csv
+test,3813,year,2015,1915,4.4-3 two-digit year,data/manual/year_check.csv
+test,5119,year,2014,2013,4.4-3 two-digit year,data/manual/year_check.csv
