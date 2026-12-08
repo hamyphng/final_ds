@@ -176,7 +176,7 @@ Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 
 1. **`data/manual/year_check.csv`:** look up each film on IMDb and fill in `confirmed_year`. Three are real 1915–16 films.
 2. **`data/manual/genre_spotcheck.csv`:** fill in `wikipedia_genre` and `wikipedia_family` from Wikipedia, without looking at TMDB.
-3. **`data/manual/company_aliases.csv`:** set `confirmed = yes` for real duplicates, and leave false matches blank.
+3. **`data/manual/company_aliases.csv`:** set `confirmed = yes` for real duplicates, and leave false matches blank. **Done:** 117 of 146 pairs confirmed (spelling or suffix variants of one company, e.g. "Columbia Pictures Corporation" → "Columbia Pictures"). Left blank: different companies grouped by mistake (the Cyrillic names mapped to "Company Films", Europa Film vs Europa Corp, Fox Films Ltd. vs Fox Film Corporation), generic names, and TV channels vs their film arms (BBC, HBO, M6, Comedy Central).
 4. **`data/manual/money_review.csv`** (150 rows): fill in `corrected_value` only where the error is clear. `suggested_value` is a hint only. **Decision: left blank.** Accepting every hint turned obscure films into blockbusters (revenues of $500–900M), so no money value is changed.
 
 Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.py`.
@@ -199,13 +199,13 @@ Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.p
 
 ## 6. Results so far (provisional)
 
-Genre families use the first-listed rule (`family_first`), confirmed by the genre spot-check (Revision 11). The year check is done (4 release years corrected). The money review was left blank on purpose (see the manual-sheet notes). Only the company aliases are still open. The details are in each notebook's findings section.
+Genre families use the first-listed rule (`family_first`), confirmed by the genre spot-check (Revision 11). The year check is done (4 release years corrected). The company aliases are confirmed. The money review was left blank on purpose (see the manual-sheet notes). The details are in each notebook's findings section.
 
 **Step 3: segmentation.**
 
 * Family × tier cells separate returns only weakly: Kruskal–Wallis ε² = 0.036, and tier alone 0.001. Tier mainly changes the downside.
 * The clustering choice is K-means with k = 5. Four of the archetypes reproduce genre families. The fifth is a low-budget, non-English / non-US segment.
-* Since Revision 9 warm-starts each origin's refit, the archetypes are stable across origins (ARI 0.97–1.00).
+* Since Revision 9 warm-starts each origin's refit, the archetypes are stable across origins (ARI 0.99–1.00).
 
 **Stage 05: baselines and sanity checks (tuning folds ≤ 2007).**
 
@@ -215,29 +215,29 @@ Genre families use the first-listed rule (`family_first`), confirmed by the genr
 
 **Step 4: models.**
 
-* Capacity curve: training RMSLE falls from 2.15 (2 leaves) to 0.04 (63 leaves) while validation rises from 2.53 to 2.63, so the simplest trees win.
+* Capacity curve: training RMSLE falls from 2.15 (2 leaves) to 0.04 (63 leaves) while validation rises from 2.53 to 2.65, so the simplest trees win.
 
-* Tuning picks Ridge with α = 300 and an additive LightGBM (stumps, 1,000 trees).
+* Tuning picks Ridge with α = 300 and an additive LightGBM (stumps, 600 trees).
 * Budget dominates SHAP.
-* Duan smearing factors are large (2.6–5.6 for LightGBM).
+* Duan smearing factors are large (2.8–5.5 for LightGBM).
 
 **Step 5: evaluation over 4 blocks, 2010–17.**
 
 | Metric | Result |
 |---|---|
-| RMSLE: LightGBM vs historical benchmark | Better in 4 of 4 blocks; Δ RMSLE −0.53 → −0.10, shrinking over time |
-| RMSLE: LightGBM vs budget-only | Better in 3 of 4 blocks (2014–15: +0.004) |
-| RMSLE: LightGBM vs Ridge | Better in 3 of 4 blocks |
+| RMSLE: LightGBM vs historical benchmark | Better in 4 of 4 blocks; Δ RMSLE −0.50 → −0.08, shrinking over time |
+| RMSLE: LightGBM vs budget-only | Better in 3 of 4 blocks (2014–15: +0.03) |
+| RMSLE: LightGBM vs Ridge | Better in 2 of 4 blocks (pooled −0.02) |
 | Spearman ρ | 0.77–0.81 |
-| Credible-budget films (slate pool) | LightGBM ≈ budget-only (pooled RMSLE 1.881 vs 1.878) |
-| Minimal → main feature range | RMSLE 3.02 → 2.41, almost all of it from budget |
-| 80% conformal coverage | 81% pooled (76–88% by block) |
-| 75% lower bound | 73% (66% in 2010–11) |
+| Credible-budget films (slate pool) | LightGBM no better than budget-only (pooled RMSLE 1.902 vs 1.878) |
+| Minimal → main feature range | RMSLE 3.02 → 2.43, almost all of it from budget |
+| 80% conformal coverage | 79% pooled (76–83% by block) |
+| 75% lower bound | 73% (65% in 2010–11) |
 | Smeared mean forecast | Overstates block revenue 1.4–3× |
 | Hit rule "mean ≥ 2 × budget" | Not usable |
-| Hit rule $\widehat P(M \ge 2) \ge 0.5$ | 61% precision against a 48% base rate |
+| Hit rule $\widehat P(M \ge 2) \ge 0.5$ | 60% precision against a 48% base rate |
 
-**Stage 08: squeeze experiments.** None passes the pre-registered rule on the tuning folds (≥ 0.01 better and better in 2 of 3 folds), so the main model is unchanged. On 2010–17 every variant stays within ±0.03 RMSLE of LightGBM. Time-decay weights (half-life 20 years) are slightly better in all 4 blocks (pooled −0.008) despite losing on the tuning folds, a sign of drift worth re-testing on newer data.
+**Stage 08: squeeze experiments.** None passes the pre-registered rule on the tuning folds (≥ 0.01 better and better in 2 of 3 folds), so the main model is unchanged. On 2010–17 every variant stays within ±0.05 RMSLE of LightGBM. Time-decay weights (half-life 20 years) are slightly better in all 4 blocks (pooled −0.011) despite losing on the tuning folds, a sign of drift worth re-testing on newer data. The Ridge + LightGBM average helps only in 2014–17 (pooled −0.010).
 
 **Decisions open for Step 6:**
 

@@ -36,18 +36,18 @@
     "random_state": 42,
     "num_leaves": 2,
     "min_child_samples": 10,
-    "n_estimators": 1000
+    "n_estimators": 600
   },
   "tuning_rmsle": {
     "benchmark": 2.8446157989442185,
     "budget_only": 2.7385481146723945,
-    "ridge": 2.5699086490970444,
-    "lgbm": 2.5260974867366364
+    "ridge": 2.565444362304285,
+    "lgbm": 2.5284086802981
   },
   "grid_edges": {
     "ridge alpha at grid edge": false,
     "lgbm num_leaves at grid edge": true,
     "lgbm min_child_samples at grid edge": true,
-    "lgbm n_estimators at grid edge": true
+    "lgbm n_estimators at grid edge": false
   }
 }

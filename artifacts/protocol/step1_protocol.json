@@ -1,6 +1,6 @@
 {
   "plan_revision": 8,
-  "written": "2026-12-09T02:38:42",
+  "written": "2026-12-09T03:23:29",
   "frozen": false,
   "random_state": 42,
   "study_window": [
@@ -23,8 +23,8 @@
     "rule": "first_listed"
   },
   "company_aliases": {
-    "candidates": 145,
-    "confirmed": 0
+    "candidates": 146,
+    "confirmed": 117
   },
   "tuning_folds": [
     {
@@ -189,7 +189,7 @@
   "checklist": {
     "year_check_confirmed": true,
     "genre_spotcheck_scored": true,
-    "company_aliases_reviewed": false,
+    "company_aliases_reviewed": true,
     "folds_meet_minimum": true,
     "blocks_all_films_ge_150": true
   }
