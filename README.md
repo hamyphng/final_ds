@@ -9,9 +9,9 @@ The project builds a **decision support system (DSS)** for a studio slate commit
 3. **Prescribes** a budget-constrained slate (0–1 knapsack) and tests retrospectively whether forecast-ranked slates beat simpler rankings.
 4. **Supports the decision** in a Streamlit *Slate Planner*. It offers three risk stances, investment policies (mandatory, flexible, or no-go allowed) and what-if analysis.
 
-The full protocol is in [final_plan.md](final_plan.md) (Revision 9), and it takes precedence over this README.
+The full protocol is in [final_plan.md](final_plan.md) (Revision 10), and it takes precedence over this README.
 
-**Status:** Steps 1–5 are implemented and run end to end: [00_audit](notebooks/00_audit.ipynb), [01_prepare](notebooks/01_prepare.ipynb), [02_eda](notebooks/02_eda.ipynb), [03_segmentation](notebooks/03_segmentation.ipynb), [04_models](notebooks/04_models.ipynb) and [05_evaluation](notebooks/05_evaluation.ipynb). The current scope stops at evaluation. Steps 6–8 (slate optimization, robustness, the Streamlit app) are planned but not built. All results are provisional until the manual sheets in `data/manual/` are filled in and the Step 1 protocol is frozen.
+**Status:** Steps 1–5 run end to end as an **8-stage notebook pipeline** (section 2), plus a stage of post-hoc experiments. One command runs everything: `python run_pipeline.py`. The scope stops at evaluation. Steps 6–8 (slate optimization, robustness, the Streamlit app) are planned but not built. All results are provisional until the manual sheets in `data/manual/` are filled in and the Step 1 protocol is frozen.
 
 ---
 
@@ -51,18 +51,30 @@ The tuning folds (≤ 2007) have 777 / 157, 934 / 213 and 1,147 / 105 films (fit
 
 ---
 
-## 2. Workflow: 8 steps
+## 2. The pipeline
 
-| Step | Weeks | Content | Notebook | Main `src/` modules |
+The notebooks follow the order of Andrej Karpathy's [*A Recipe for Training Neural Networks*](https://karpathy.github.io/2019/04/25/recipe/): understand the data before modeling, build the evaluation bench and dumb baselines before any clever model, then overfit, regularize and tune, and only at the end squeeze out extra gains. Every stage is checked before the next one starts.
+
+| Stage | Notebook | Recipe step | In plain words | Plan |
 |---|---|---|---|---|
-| 1 Preprocessing + EDA | 1–2 | Audit and freeze, cleaning, 1900s year check, CPI, EDA | `00_audit`, `01_prepare`, `02_eda` | `parsing`, `cleaning`, `cpi`, `prepare` |
-| 2 Feature engineering | 2–3 | Timing table, ≥ 28-day history, franchise, company aliases, sensitivity feature sets | `01_prepare` | `features`, `genres` |
-| 3 Segmentation | 3–4 | Family × tier scorecard; K-means / GMM project archetypes (pre-release features only) | `03_segmentation` | `scorecard`, `clustering` |
-| 4 Predictive modeling | 4–6 | Benchmarks, Ridge, LightGBM, smearing, Mondrian conformal, $\widehat P(M \ge m)$, SHAP | `04_models` | `models`, `conformal` |
-| 5 Evaluation | 7 | 4 rolling origins; accuracy by block and tier; coverage; reliability | `05_evaluation` | `evaluate` |
-| 6 Optimization | 8 | Knapsack with 90% spend floor; S0–S5; permutation and subsampling | `06_slate` | `slate`, `inference` |
-| 7 Robustness + scenarios | 9 | Feature, genre, tier, segmentation and policy alternatives; risk stances; sensitivity | `07_robustness` | `slate`, `evaluate` |
-| 8 DSS | 10–11 | Origin-specific planner models, investment policies, 4-page app | `app/` | `planner` |
+| 01 | [01_data_audit](notebooks/01_data_audit.ipynb) | 1 · Become one with the data | Inspect the raw files, list what needs a human decision, write the protocol | §4.1 |
+| 02 | [02_data_prepare](notebooks/02_data_prepare.ipynb) | 1 · Become one with the data | Clean, convert to 2017 $, build every input with the "known 4 weeks before release" rule | §4.2–4.4, §5 |
+| 03 | [03_data_explore](notebooks/03_data_explore.ipynb) | 1 · Become one with the data | Look at the data from every angle; decide which time-context inputs carry new information | §4.5, §5 |
+| 04 | [04_segments](notebooks/04_segments.ipynb) | 1 · Become one with the data | Genre × budget scorecard and film archetypes, formed without revenue | §6 |
+| 05 | [05_baselines](notebooks/05_baselines.ipynb) | 2 · Evaluation skeleton + dumb baselines | Define the time-ordered splits; score no-model baselines; run a leak trap and an overfit-a-tiny-batch check | §7.1–7.2, §8 |
+| 06 | [06_models](notebooks/06_models.ipynb) | 3–5 · Overfit, regularize, tune | Capacity curve, tuning on ≤ 2007, per-origin fits, error bands, SHAP | §7 |
+| 07 | [07_evaluation](notebooks/07_evaluation.ipynb) | Evaluate | Score every model on 4 unseen 2-year blocks (2010–17) | §8 |
+| 08 | [08_squeeze](notebooks/08_squeeze.ipynb) | 6 · Squeeze out the juice | Time inputs, time-decay weights, Ridge + LightGBM average: decided on ≤ 2007 with a rule fixed in advance | post-hoc |
+
+**Every notebook has the same shape**, so a non-technical reader and an engineer can both use it:
+
+1. a header with an **"In plain words"** summary and **"What it found"** for decision makers;
+2. a **"For engineers"** table: files read and written, hand-over checks, runtime;
+3. a technical overview, then numbered sections, each opening with a one-line plain-words note;
+4. **findings** that give the numbers;
+5. **hand-over checks**: assertions that stop the pipeline if this stage's output is not what the next stage needs.
+
+**Steps of the plan not built** (scope stops at evaluation): 6 optimization (`slate`, `inference`), 7 robustness and scenarios, 8 DSS app (`planner`, `app/`).
 
 ### Key design decisions
 
@@ -81,7 +93,7 @@ The tuning folds (≤ 2007) have 777 / 157, 934 / 213 and 1,147 / 105 films (fit
 ```
 final_proj/
 ├── README.md                  this file
-├── final_plan.md              full protocol, Revision 9 (source of truth)
+├── final_plan.md              full protocol, Revision 10 (source of truth)
 ├── requirements.txt           pinned for Python 3.11 / 3.12 (PuLP 2.x for the bundled CBC solver)
 │
 ├── data/
@@ -91,16 +103,17 @@ final_proj/
 │   │                            year_check.csv, genre_spotcheck.csv, company_aliases.csv, money_review.csv
 │   └── processed/             data_dictionary.csv, films_{train,test}.parquet, cleaning_log.csv, inclusion_summary.csv
 │
-├── notebooks/                 one notebook per step, run in order
-│   ├── 00_audit.ipynb         Step 1: audit, manual sheets, protocol freeze      ✔ runs
-│   ├── 01_prepare.ipynb       Steps 1–2: cleaning, CPI, features                ✔ runs
-│   ├── 02_eda.ipynb           Step 1: exploratory analysis (6 figures + findings) ✔ runs
-│   ├── 03_segmentation.ipynb  Step 3: scorecard, tests, clustering (K-means k=5) ✔ runs
-│   ├── 04_models.ipynb        Step 4: tuning, per-origin fits, smearing, conformal, SHAP      ✔ runs
-│   ├── 05_evaluation.ipynb    Step 5: rolling-origin evaluation (accuracy, coverage, Brier)    ✔ runs
-│   ├── 06_slate.ipynb         Step 6: retrospective slate ranking (not built)
-│   └── 07_robustness.ipynb    Step 7: robustness and scenarios (not built)
+├── notebooks/                 the pipeline, run in order (or: python run_pipeline.py)
+│   ├── 01_data_audit.ipynb    audit, manual sheets, protocol freeze
+│   ├── 02_data_prepare.ipynb  cleaning, CPI, features (incl. time context), look-ahead checks
+│   ├── 03_data_explore.ipynb  EDA + time-context review
+│   ├── 04_segments.ipynb      scorecard, tests, clustering (K-means k=5)
+│   ├── 05_baselines.ipynb     evaluation skeleton, dumb baselines, leak trap, overfit check
+│   ├── 06_models.ipynb        capacity curve, tuning, per-origin fits, smearing, conformal, SHAP
+│   ├── 07_evaluation.ipynb    rolling-origin evaluation (accuracy, coverage, Brier)
+│   └── 08_squeeze.ipynb       post-hoc experiments: time inputs, time-decay weights, ensemble
 │
+├── run_pipeline.py            runs the tests, then notebooks 01 → 08, stopping at the first failure
 ├── src/                       reusable code (imported as `from src import ...`)
 │   ├── config.py              frozen protocol: paths, seeds, origins, clustering, slate, planner settings
 │   ├── parsing.py      ✔      raw CSVs, JSON-like columns, two-digit dates
@@ -109,10 +122,10 @@ final_proj/
 │   ├── plots.py        ✔      shared figure style
 │   ├── cpi.py          ✔      CPI-U annual averages, 2017-dollar conversion
 │   ├── prepare.py      ✔      raw -> processed pipeline (python -m src.prepare)
-│   ├── features.py     ✔      look-ahead-safe features, feature sets
+│   ├── features.py     ✔      look-ahead-safe features (incl. time context), feature sets
 │   ├── scorecard.py    ✔      family x tier scorecard, thin cells, Kruskal-Wallis / Dunn-Holm, fractional genres
 │   ├── clustering.py   ✔      pre-release archetypes: prep + PCA, K-means / GMM selection, per-origin refit, matching
-│   ├── models.py       ✔      design matrices, benchmark, budget-only, Ridge, LightGBM, tuning, smearing
+│   ├── models.py       ✔      design matrices, constant / benchmark / budget-only, Ridge, LightGBM, time-decay weights, averaging, tuning, smearing
 │   ├── conformal.py    ✔      Mondrian split conformal by tier, P(M >= m)
 │   ├── evaluate.py     ✔      rolling-origin harness and metrics (accuracy, coverage, hits, Brier, reliability)
 │   ├── slate.py · inference.py             Steps 6 and 7
@@ -122,14 +135,14 @@ final_proj/
 │   ├── protocol/              step1_protocol.json (Step 1 decisions), step3_clustering.json (method and k)
 │   ├── origins/               per origin A–E: tier_edges.json, scorecard_cells.csv, clustering.joblib,
 │   │                            archetypes.csv, cluster_assignments.parquet, models.joblib, conformal.csv
-│   └── results/               step3_*, step4_* (incl. step4_predictions.parquet), step5_* tables
+│   └── results/               step3_*, baselines_*, step4_* (incl. step4_predictions.parquet), step5_*, squeeze_* tables
 │
 ├── app/
 │   ├── streamlit_app.py       DSS entry point
 │   └── pages/                 1 Market scorecard · 2 Forecast explorer · 3 Slate planner · 4 Evidence
 │
-├── tests/                     test_parsing.py ✔, test_no_leakage.py ✔, test_segmentation.py ✔ (11 tests pass)
-├── figures/                   exported figures (step1_*, step1_eda_*, step2_*, step3_*, step4_*, step5_*)
+├── tests/                     test_parsing.py ✔, test_no_leakage.py ✔, test_segmentation.py ✔, test_time_features.py ✔, test_models.py ✔ (20 tests)
+├── figures/                   exported figures (step1_*, step2*, step3_*, baselines_*, models_*, step4_*, step5_*, squeeze_*)
 └── report/                    final report and slides
 ```
 
@@ -150,10 +163,12 @@ pip install -r requirements.txt
 If drive C: is short of space, point pip's temporary folder at the project drive first (`$env:TMP = "$PWD\.pip_tmp"`), and add `--no-cache-dir`.
 
 ```powershell
-jupyter notebook notebooks/          # run 00 → 07 in order, from the project root
-pytest tests/
-streamlit run app/streamlit_app.py
+python run_pipeline.py               # unit tests, then notebooks 01 → 08 (about 20 minutes)
+python run_pipeline.py --from 05     # resume from a stage; --only 03 runs one stage
+pytest tests/                        # tests only
 ```
+
+Or open `notebooks/` in Jupyter and run 01 → 08 in order.
 
 Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 
@@ -164,9 +179,9 @@ Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 3. **`data/manual/company_aliases.csv`:** set `confirmed = yes` for real duplicates, and leave false matches blank.
 4. **`data/manual/money_review.csv`** (150 rows): fill in `corrected_value` only where the error is clear. `suggested_value` is a hint only.
 
-Then rerun `00_audit.ipynb` with `FREEZE = True`, followed by `01_prepare.ipynb` and `02_eda.ipynb` to `05_evaluation.ipynb`, in order.
+Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.py`.
 
-`03_segmentation` takes about 2 minutes (the bootstrap grid). It limits BLAS threads itself, because unlimited threads ran out of memory on this machine.
+`04_segments` takes the longest (the bootstrap grid). It limits BLAS threads itself, because unlimited threads ran out of memory on this machine.
 
 ---
 
@@ -192,7 +207,15 @@ These results use the provisional genre rule (`family_first`), and the manual sh
 * The clustering choice is K-means with k = 5. Four of the archetypes reproduce genre families. The fifth is a low-budget, non-English / non-US segment.
 * Since Revision 9 warm-starts each origin's refit, the archetypes are stable across origins (ARI 0.97–1.00).
 
+**Stage 05: baselines and sanity checks (tuning folds ≤ 2007).**
+
+* No model (constant): RMSLE 3.42 (typical error ×31). Genre × budget rule of thumb: 2.84 (×17). Budget alone: 2.74 (×15).
+* Leak trap passed: LightGBM trained on shuffled revenue is no better than a constant (averaged over 10 shuffles).
+* Overfit check passed: a large LightGBM memorises 200 films (training RMSLE 0.000) yet does worse than budget alone on 2007.
+
 **Step 4: models.**
+
+* Capacity curve: training RMSLE falls from 2.15 (2 leaves) to 0.04 (63 leaves) while validation rises from 2.53 to 2.63, so the simplest trees win.
 
 * Tuning picks Ridge with α = 300 and an additive LightGBM (stumps, 1,000 trees).
 * Budget dominates SHAP.
@@ -213,6 +236,8 @@ These results use the provisional genre rule (`family_first`), and the manual sh
 | Smeared mean forecast | Overstates block revenue 1.4–3× |
 | Hit rule "mean ≥ 2 × budget" | Not usable |
 | Hit rule $\widehat P(M \ge 2) \ge 0.5$ | 61% precision against a 48% base rate |
+
+**Stage 08: squeeze experiments.** None passes the pre-registered rule on the tuning folds (≥ 0.01 better and better in 2 of 3 folds), so the main model is unchanged. On 2010–17 every variant stays within ±0.03 RMSLE of LightGBM. Time-decay weights (half-life 20 years) are slightly better in all 4 blocks (pooled −0.008) despite losing on the tuning folds, a sign of drift worth re-testing on newer data.
 
 **Decisions open for Step 6:**
 

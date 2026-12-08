@@ -1,4 +1,4 @@
-"""Frozen protocol (final_plan.md, Revision 9). Confirmed in Step 1 (00_audit), then not changed."""
+"""Frozen protocol (final_plan.md, Revision 10). Confirmed in Step 1 (01_data_audit), then not changed."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +22,11 @@ TINY_MONEY = 10_000                 # budgets / revenues below this are reviewed
 HISTORY_GAP_DAYS = 28               # history features use films released >= 28 days earlier
 MAJOR_STUDIO_TOP_N = 10
 TOP_BILLED_CAST = 3
+# Time-context features (proposal, not yet in the plan): rolling market / genre history
+MARKET_LOOKBACK_DAYS = 3 * 365      # "recent market" = films released 3 years to 28 days before
+MARKET_SHRINK_N = 20                # genre-family rates shrunk toward the market with this pseudo-count
+COMPETITION_DAYS = 14               # release crowding: films released within +/- 14 days
+BIG_BUDGET_2017 = 100e6             # "tentpole" competitor: credible budget >= $100M (2017 $)
 
 # ---- Step 3: segmentation (§6) -----------------------------------------------
 HIT_MULTIPLE = 2.0

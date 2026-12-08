@@ -1,6 +1,6 @@
 """Step 1-2 (§4.4, §5): raw -> data/processed/films_{train,test}.parquet, cleaning_log.csv, inclusion_summary.csv.
 
-Run as a module (`python -m src.prepare`) or call `build()` from notebooks/01_prepare.ipynb.
+Run as a module (`python -m src.prepare`) or call `build()` from notebooks/02_data_prepare.ipynb.
 Manual inputs in data/manual/ are read, never written, except that new year-check flags are
 *appended* to year_check.csv (existing rows are kept untouched).
 """
@@ -74,6 +74,7 @@ def add_features(df: pd.DataFrame, all_dates: pd.DataFrame, train_hist: pd.DataF
         features.franchise_features(df, all_dates, train_hist),
         features.track_record_features(df, train_hist),
         features.extended_features(df),
+        features.time_context_features(df, all_dates, train_hist),
     ]
     produced = [c for p in parts for c in p.columns]
     return pd.concat([df.drop(columns=[c for c in produced if c in df.columns])] + parts, axis=1), produced
@@ -90,9 +91,13 @@ def build(write: bool = True) -> dict[str, pd.DataFrame]:
         cleaned[f], rows = clean_file(d, f, manual, cpi_table)
         log += rows
 
-    # History sources: both files' dates for collection counts; train outcomes (incl. pre-window films) for the rest
-    all_dates = pd.concat([cleaned[f][["id", "release_dt", "collection_id"]] for f in cleaned])
-    train_hist = cleaned["train"][["id", "release_dt", "collection_id", "director_ids", "top_cast_ids", "log_revenue"]]
+    # History sources: both files for outcome-free history (dates, genres, budgets, people);
+    # train outcomes (incl. pre-window films) for everything that uses revenue
+    all_dates = pd.concat([cleaned[f][["id", "release_dt", "collection_id", "director_ids", "genre_names",
+                                       "credible_budget", "log_budget_2017", "budget_2017"]] for f in cleaned],
+                          ignore_index=True)
+    train_hist = cleaned["train"][["id", "release_dt", "collection_id", "director_ids", "top_cast_ids", "genre_names",
+                                   "log_revenue", "multiple_ok", "multiple"]]
     aliases = confirmed_aliases(manual["company_aliases"])
 
     out = {}

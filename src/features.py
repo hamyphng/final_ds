@@ -147,6 +147,144 @@ def extended_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Time-context features (proposal; sensitivity feature set "main_time")
+# ---------------------------------------------------------------------------
+LOOKBACK = pd.Timedelta(days=config.MARKET_LOOKBACK_DAYS)
+HISTORY_FAMILY_RULE = "first"   # genre family used for genre momentum; follow the spot-check decision
+
+
+def history_family(genre_names: pd.Series, rule: str = HISTORY_FAMILY_RULE) -> pd.Series:
+    pick = genres.primary_first_listed if rule == "first" else genres.primary_priority
+    return genre_names.map(lambda g: genres.family_of(pick(list(g))))   # lists may come back from parquet as arrays
+
+
+def window_sums(target_dt: pd.Series, hist_dt: pd.Series, values: dict, start: pd.Timedelta,
+                end: pd.Timedelta) -> dict[str, np.ndarray]:
+    """For each target date t, sum each value over history films with t - start <= hist_dt <= t - end.
+
+    `end` may be negative (window reaching after t). Targets without a date get NaN.
+    """
+    h = hist_dt.to_numpy(dtype="datetime64[ns]")
+    keep = ~np.isnat(h)
+    order = np.argsort(h[keep], kind="stable")
+    h = h[keep][order]
+    t = target_dt.to_numpy(dtype="datetime64[ns]")
+    nat = np.isnat(t)
+    t = np.where(nat, np.datetime64("1970-01-01", "ns"), t)
+    lo = np.searchsorted(h, t - start.to_timedelta64(), side="left")
+    hi = np.maximum(np.searchsorted(h, t - end.to_timedelta64(), side="right"), lo)
+    out = {}
+    for k, v in values.items():
+        c = np.concatenate([[0.0], np.cumsum(np.asarray(v, dtype=float)[keep][order])])
+        r = c[hi] - c[lo]
+        r[nat] = np.nan
+        out[k] = r
+    return out
+
+
+def grouped_window(targets: pd.DataFrame, hist: pd.DataFrame, key: str | None, values: dict[str, str],
+                   start: pd.Timedelta, end: pd.Timedelta) -> pd.DataFrame:
+    """window_sums within groups of `key` (None = whole market). values: output name -> history column."""
+    out = pd.DataFrame(np.nan, index=targets.index, columns=list(values))
+    t_groups = targets.groupby(key).groups if key else {None: targets.index}
+    for g, idx in t_groups.items():
+        hg = hist if key is None else hist[hist[key] == g]
+        r = window_sums(targets.loc[idx, "release_dt"], hg["release_dt"],
+                        {k: hg[c].to_numpy() for k, c in values.items()}, start, end)
+        for k in values:
+            out.loc[idx, k] = r[k]
+    return out
+
+
+def latest_prior(targets: pd.DataFrame, history: pd.DataFrame, key: str, value: str | None = None,
+                 gap: pd.Timedelta = GAP) -> pd.DataFrame:
+    """Most recent history film sharing `key` released >= gap before each target: last_dt[, last_value]."""
+    cols = ["id", "release_dt", key] + ([value] if value else [])
+    t = targets[["id", "release_dt", key]].dropna()
+    h = history[cols].dropna(subset=["release_dt", key] + ([value] if value else []))
+    pairs = t.merge(h.rename(columns={"id": "hist_id", "release_dt": "hist_dt"}), on=key)
+    pairs = pairs[(pairs["hist_dt"] <= pairs["release_dt"] - gap) & (pairs["hist_id"] != pairs["id"])]
+    last = pairs.sort_values("hist_dt").groupby("id").last()
+    out = pd.DataFrame({"last_dt": last["hist_dt"]})
+    if value:
+        out["last_value"] = last[value]
+    return out
+
+
+def time_context_features(df: pd.DataFrame, all_films: pd.DataFrame, train_outcomes: pd.DataFrame) -> pd.DataFrame:
+    """Rolling market and genre history, budget relative to its era, release crowding, recency.
+
+    * Outcome-based (train films only, released LOOKBACK to 28 days before): market mean log revenue
+      and hit rate; genre-family mean log revenue and hit rate relative to the market (shrunk toward
+      the market with MARKET_SHRINK_N pseudo-films) and its change against the 3 years before.
+    * Outcome-free (both files): genre-family share of recent releases, log budget minus the recent
+      mean credible log budget, films released within +/- COMPETITION_DAYS (all, same family,
+      big-budget), years since the previous collection film and since the director's previous film.
+    No feature uses a film's own outcome or any outcome released < 28 days before it.
+    """
+    k, gap, one_day = config.MARKET_SHRINK_N, GAP, pd.Timedelta(days=1)
+    comp = pd.Timedelta(days=config.COMPETITION_DAYS)
+    tgt = pd.DataFrame({"release_dt": df["release_dt"], "fam": history_family(df["genre_names"])}, index=df.index)
+
+    h = train_outcomes.dropna(subset=["log_revenue"])
+    h = pd.DataFrame({
+        "release_dt": h["release_dt"], "fam": history_family(h["genre_names"]), "one": 1.0,
+        "lr": h["log_revenue"], "nm": (h["multiple_ok"] == 1).astype(float),
+        "hit": ((h["multiple_ok"] == 1) & (h["multiple"] >= config.HIT_MULTIPLE)).astype(float),
+    })
+    V = {"n": "one", "lr": "lr", "nm": "nm", "hit": "hit"}
+
+    def rates(start, end):
+        m = grouped_window(tgt, h, None, V, start, end)
+        f = grouped_window(tgt, h, "fam", V, start, end)
+        m_lr, m_hit = m["lr"] / m["n"], m["hit"] / m["nm"]
+        f_lr = (f["lr"] + k * m_lr) / (f["n"] + k)
+        f_hit = (f["hit"] + k * m_hit) / (f["nm"] + k)
+        return m, f, m_lr, m_hit, f_lr - m_lr, f_hit - m_hit
+
+    m, f, m_lr, m_hit, rel_lr, rel_hit = rates(LOOKBACK, gap)
+    *_, rel_lr_prev, _ = rates(2 * LOOKBACK, LOOKBACK)
+
+    out = pd.DataFrame(index=df.index)
+    out["mkt_n_3y"], out["fam_n_3y"] = m["n"], f["n"]              # diagnostics (sample sizes)
+    out["mkt_mean_logrev_3y"], out["mkt_hit_rate_3y"] = m_lr, m_hit
+    out["fam_rel_logrev_3y"], out["fam_rel_hit_3y"] = rel_lr, rel_hit
+    out["fam_rel_logrev_trend"] = rel_lr - rel_lr_prev
+
+    # Outcome-free: both files
+    p = pd.DataFrame({
+        "release_dt": all_films["release_dt"], "fam": history_family(all_films["genre_names"]), "one": 1.0,
+        "cred": (all_films["credible_budget"] == 1).astype(float),
+        "lb": all_films["log_budget_2017"].where(all_films["credible_budget"] == 1).fillna(0.0),
+        "big": ((all_films["credible_budget"] == 1) & (all_films["budget_2017"] >= config.BIG_BUDGET_2017)).astype(float),
+    })
+    sup_all = grouped_window(tgt, p, None, {"n": "one", "cred": "cred", "lb": "lb"}, LOOKBACK, one_day)
+    sup_fam = grouped_window(tgt, p, "fam", {"n": "one"}, LOOKBACK, one_day)
+    out["fam_share_3y"] = sup_fam["n"] / sup_all["n"]
+    credible = df["credible_budget"] == 1
+    out["budget_rel_3y"] = (df["log_budget_2017"] - sup_all["lb"] / sup_all["cred"]).where(credible)
+
+    # Release crowding (+/- 14 days); the film itself is in the pool, so remove it once
+    self_big = (credible & (df["budget_2017"] >= config.BIG_BUDGET_2017)).astype(float)
+    c_all = grouped_window(tgt, p, None, {"n": "one", "big": "big"}, comp, -comp)
+    c_fam = grouped_window(tgt, p, "fam", {"n": "one"}, comp, -comp)
+    out["comp_n_pm14d"] = c_all["n"] - 1
+    out["comp_same_family_pm14d"] = c_fam["n"] - 1
+    out["comp_big_pm14d"] = c_all["big"] - self_big
+
+    # Recency: previous collection film (dates from both files, outcome from train) and director's previous film
+    years = lambda last: (df["release_dt"] - df["id"].map(last)).dt.days / 365.25
+    coll_dates = latest_prior(df, all_films, "collection_id")
+    coll_out = latest_prior(df, train_outcomes, "collection_id", value="log_revenue")
+    out["coll_years_since_prev"] = years(coll_dates["last_dt"])
+    out["coll_prev_logrev"] = df["id"].map(coll_out["last_value"])
+    dir_dates = latest_prior(_explode(df, "director_ids", "person"),
+                             _explode(all_films, "director_ids", "person"), "person")
+    out["dir_years_since_last"] = years(dir_dates["last_dt"])
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Per-origin helper (fitted on fit years only, §5.2)
 # ---------------------------------------------------------------------------
 def fit_major_studios(fit_df: pd.DataFrame, top_n: int = config.MAJOR_STUDIO_TOP_N) -> list[str]:
@@ -178,3 +316,15 @@ FEATURE_SETS = {
 }
 FEATURE_SETS["extended"] = FEATURE_SETS["main"] + EXTENDED
 FEATURE_SETS["main_cluster"] = FEATURE_SETS["main"] + ["cluster*"]
+
+# Time-context proposal (not in the plan yet). mkt_n_3y / fam_n_3y are diagnostics, not features.
+TIME_MARKET = ["mkt_mean_logrev_3y", "mkt_hit_rate_3y"]
+TIME_GENRE = ["fam_rel_logrev_3y", "fam_rel_hit_3y", "fam_rel_logrev_trend", "fam_share_3y"]
+TIME_BUDGET = ["budget_rel_3y"]
+TIME_COMPETITION = ["comp_n_pm14d", "comp_same_family_pm14d", "comp_big_pm14d"]
+TIME_RECENCY = ["coll_years_since_prev", "coll_prev_logrev", "dir_years_since_last"]
+TIME_CONTEXT = TIME_MARKET + TIME_GENRE + TIME_BUDGET + TIME_COMPETITION + TIME_RECENCY
+# Lean set kept after the review in 03_data_explore: the only features with signal beyond budget
+# that `main` does not already carry (the others are noise, redundant or a sample-size trend).
+TIME_LEAN = ["coll_years_since_prev", "dir_years_since_last", "fam_rel_logrev_trend"]
+FEATURE_SETS["main_time"] = FEATURE_SETS["main"] + TIME_LEAN

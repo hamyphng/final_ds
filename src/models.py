@@ -112,16 +112,38 @@ class HistoricalBenchmark:
         return np.array(out)
 
 
-class DesignModel:
-    """A sklearn / LightGBM regressor on a Design (fitted on the fit films)."""
+class ConstantBaseline:
+    """Input-independent baseline: every film gets the median log revenue of the fit films."""
+    name = "constant"
 
-    def __init__(self, name: str, feature_set: str, make_estimator):
+    def fit(self, fit_df, y):
+        self.value = float(np.median(y))
+        return self
+
+    def predict(self, df):
+        return np.full(len(df), self.value)
+
+
+def decay_weights(years: pd.Series, half_life: float) -> np.ndarray:
+    """Time-decay sample weights: a film `half_life` years older than the newest fit film counts half."""
+    return 0.5 ** ((years.max() - years.to_numpy()) / half_life)
+
+
+class DesignModel:
+    """A sklearn / LightGBM regressor on a Design (fitted on the fit films).
+
+    half_life: if set, fit films are weighted by decay_weights (estimator must accept sample_weight).
+    """
+
+    def __init__(self, name: str, feature_set: str, make_estimator, half_life: float | None = None):
         self.name, self.feature_set, self.make_estimator = name, feature_set, make_estimator
+        self.half_life = half_life
 
     def fit(self, fit_df, y, cluster=None):
         self.design = Design(self.feature_set).fit(fit_df, cluster)
         self.cluster = cluster
-        self.est = self.make_estimator().fit(self.design.transform(fit_df, cluster), y)
+        kw = {"sample_weight": decay_weights(fit_df["year"], self.half_life)} if self.half_life else {}
+        self.est = self.make_estimator().fit(self.design.transform(fit_df, cluster), y, **kw)
         self.make_estimator = None   # factory is a lambda: drop it so the fitted model pickles
         return self
 
@@ -141,10 +163,25 @@ def ridge(alpha: float, feature_set: str = "main"):
                        lambda: make_pipeline(StandardScaler(), Ridge(alpha=alpha)))
 
 
-def lgbm(params: dict, feature_set: str = "main"):
+def lgbm(params: dict, feature_set: str = "main", half_life: float | None = None, name: str | None = None):
     from lightgbm import LGBMRegressor
-    return DesignModel("lgbm" if feature_set == "main" else f"lgbm_{feature_set}", feature_set,
-                       lambda: LGBMRegressor(**(LGBM_BASE | params)))
+    default = "lgbm" if feature_set == "main" else f"lgbm_{feature_set}"
+    return DesignModel(name or default, feature_set, lambda: LGBMRegressor(**(LGBM_BASE | params)), half_life)
+
+
+class Average:
+    """Equal-weight average of member forecasts (log scale). Members are fitted independently."""
+
+    def __init__(self, name: str, members: list):
+        self.name, self.members = name, members
+
+    def fit(self, fit_df, y):
+        for m in self.members:
+            m.fit(fit_df, y)
+        return self
+
+    def predict(self, df):
+        return np.mean([m.predict(df) for m in self.members], axis=0)
 
 
 features.FEATURE_SETS.setdefault("budget_only", ["log_budget_2017", "budget_missing"])

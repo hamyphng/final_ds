@@ -95,7 +95,7 @@ The DSS **recommends**; the committee **decides**. The retrospective ranking (St
 - Genre-order spot-check, using the fixed procedure and switch rule in §6.1.
 - Year counts to confirm the tuning-CV folds (§7.2) and the evaluation blocks (§8).
 - **Freeze** before modeling: the inclusion rules, the year window, the tuning period, the clustering selection period and the evaluation blocks.
-- Deliverables: `00_audit.ipynb`, data dictionary, cleaning log.
+- Deliverables: `01_data_audit.ipynb`, data dictionary, cleaning log.
 
 ### 4.2 Currency
 
@@ -130,7 +130,7 @@ $$X^{2017} = X \cdot \frac{CPI_{2017}}{CPI_{year}}$$
 - Trends by release year: film counts, median budget and revenue, share of sequels, share of missing budgets.
 - Missingness map, and a comparison of films with vs without a credible budget (year, language, genre, revenue).
 - Budget vs revenue (log–log) overall and by genre family. Correlations among the numeric pre-release fields.
-- Deliverables: `01_prepare.ipynb` (with a reproducible `prepare.py`), `02_eda.ipynb`, 5–6 figures.
+- Deliverables: `02_data_prepare.ipynb` (with a reproducible `prepare.py`), `03_data_explore.ipynb`, 5–6 figures.
 
 ---
 
@@ -251,7 +251,7 @@ Genre families are **simplified managerial categories** for slate planning, not 
 - **A short name and one-line description** for each cluster, used in the app.
 - **Comparison with genre × tier:** cross-tabulation of clusters against cells, ARI and normalized mutual information between the two segmentations, and Kruskal–Wallis effect size ($\varepsilon^2$) of log multiple across clusters vs across cells. This shows whether the data-driven segments separate returns better than the managerial ones.
 
-**Deliverables:** `03_segmentation.ipynb`: scorecard, model-selection plots (silhouette, BIC, ARI), cluster profile table and named archetypes, cluster-vs-cell comparison.
+**Deliverables:** `04_segments.ipynb`: scorecard, model-selection plots (silhouette, BIC, ARI), cluster profile table and named archetypes, cluster-vs-cell comparison.
 
 ---
 
@@ -297,7 +297,7 @@ The exact years are in the §8 table. For each origin:
 
 SHAP summary and dependence plots for the top 5 features. Reported as model behavior, not causal effects.
 
-**Deliverables:** `04_models.ipynb`, model comparison, calibrated forecasts and residual sets per origin.
+**Deliverables:** `05_baselines.ipynb` (evaluation skeleton, input-independent baseline, sanity checks), `06_models.ipynb`, model comparison, calibrated forecasts and residual sets per origin.
 
 ---
 
@@ -324,7 +324,7 @@ One evaluation replaces a separate test window and backtest. The same origins ar
 
 The same per-origin predictions feed Step 6, so that step adds no extra modeling.
 
-**Deliverables:** `05_evaluation.ipynb`, accuracy and coverage tables, reliability diagram.
+**Deliverables:** `07_evaluation.ipynb` (and `08_squeeze.ipynb` for post-hoc experiments), accuracy and coverage tables, reliability diagram.
 
 ---
 
@@ -600,3 +600,4 @@ This table supersedes the earlier per-round tables. Cast and crew **size** count
 | Revision 8 | Unknown-budget films: historical benchmark uses a family median; hit precision and recall on credible-budget films only | §7.1, §8 |
 | Revision 8 | Risk stances relabelled "S4 / S5 forecast" (own caps, reported separately from S4 and S5); planner candidate counts per block; PuLP 2.x pinned for CBC | §10.2, §11.1, §14 |
 | Revision 9 | Per-origin clustering refits are **warm-started** from the previous origin's archetypes (origin A from scratch); Hungarian matching kept as a check; size rule and ARI vs previous origin checked at every origin; plain-refit SSE reported as a diagnostic. Decided after Step 3 found a near-tie between K-means optima at origin D (plain refit: 3.3% cluster; warm start: SSE +0.5%, smallest cluster 13%). Uses fit-year films only, so no new leakage | §6.2, §16 |
+| Revision 10 | Notebooks reorganised into an 8-stage pipeline following Karpathy's *Recipe for Training Neural Networks* (01 audit, 02 prepare, 03 explore, 04 segments, **05 baselines** (new: evaluation skeleton, input-independent baseline, shuffled-target leak trap, overfit-a-tiny-batch check), 06 models (adds a capacity curve), 07 evaluation, **08 squeeze** (new, post-hoc)); `run_pipeline.py` runs tests and stages in order with hand-over assertions. Time-context features built with the ≥ 28-day rule (§5.1); the lean set of 3 forms the sensitivity feature set `main_time`. Post-hoc experiments (`main_time`, time-decay weights, Ridge + LightGBM average) are decided on the tuning folds with a pre-registered rule and never change the main model | §5.2–5.3, §7, deliverables of §4–§8 |
