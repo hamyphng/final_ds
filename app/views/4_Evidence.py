@@ -18,8 +18,9 @@ MODEL_NAME = {"benchmark": "Historical benchmark", "budget_only": "Budget-only",
 MODEL_COLOR = {"benchmark": cm.MUTED, "budget_only": cm.TEXT2, "ridge": cm.GREEN, "lgbm": cm.BLUE}
 BLOCKS = ["2010–11", "2012–13", "2014–15", "2016–17"]
 
+cm.kicker("04 · Review · D11 how far to trust the forecasts")
 st.title("Evidence: how far can the forecasts be trusted?")
-st.caption("Review · decision D11. Every number comes from 4 held-out two-year blocks (2010–2017): at each block the "
+st.caption("Every number comes from 4 held-out two-year blocks (2010–2017): at each block the "
            "model was fit and calibrated only on earlier years. Results are shown block by block, because 4 blocks are "
            "4 independent checks and pooling films does not add independent years.")
 
@@ -36,7 +37,7 @@ with tab1:
         k = st.columns(4)
         for col, m in zip(k, ["lgbm", "budget_only", "benchmark", "ridge"]):
             if m in pooled.index:
-                col.metric(f"{MODEL_NAME[m]} · RMSLE", f"{pooled.loc[m, 'rmsle']:.2f}", f"Spearman {pooled.loc[m, 'spearman']:.2f}", delta_color="off")
+                col.metric(f"{MODEL_NAME[m]} · RMSLE", f"{pooled.loc[m, 'rmsle']:.2f}", f"Spearman {pooled.loc[m, 'spearman']:.2f}", delta_color="off", delta_arrow="off")
         c1, c2 = st.columns(2)
         b = acc[acc.block != "pooled"]
         for col, metric, title in [(c1, "rmsle", "RMSLE per block (lower is better)"), (c2, "spearman", "Spearman ρ per block (higher is better)")]:
@@ -124,7 +125,7 @@ with tab3:
     k = st.columns(len(delta.columns))
     for col, c in zip(k, delta.columns):
         col.metric(f"Δ profit / budget, {c}", f"{delta[c].mean():+.1%} avg", f"positive in {(delta[c] > 0).sum()} of {len(delta)} blocks",
-                   delta_color="off")
+                   delta_color="off", delta_arrow="off")
     fig = go.Figure()
     for i, c in enumerate(delta.columns):
         fig.add_trace(go.Bar(x=delta.index, y=delta[c], name=c, marker_color=cm.CATEGORICAL[i]))

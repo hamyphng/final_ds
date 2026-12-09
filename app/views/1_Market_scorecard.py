@@ -26,8 +26,9 @@ with st.sidebar:
     metric = st.radio("Heatmap metric", list(METRICS), format_func=lambda m: METRICS[m][0])
     fams = st.multiselect("Genre families", sc.GRID_FAMILIES, default=sc.GRID_FAMILIES)
 
+cm.kicker("01 · Intelligence · D1 prioritise · D2 avoid or cap")
 st.title("Market scorecard")
-st.caption(f"Intelligence · decisions D1 (which segments to prioritise) and D2 (which to avoid or cap). Films with a "
+st.caption(f"Films with a "
            f"credible budget released ≤ {cm.FIT_END[origin]}; multiples and hit rates use films with revenue ≥ $10k. "
            f"Cells with n < 30 are greyed out.")
 
@@ -48,8 +49,8 @@ worst = ok["p10_multiple"].idxmin() if len(ok) else None
 k = st.columns(4)
 k[0].metric("Films with a multiple", f"{int(n_total):,}")
 k[1].metric("Hit rate (M ≥ 2), all tiers", cm.pct(hit))
-k[2].metric("Best median multiple", f"{ok.loc[best, 'median_multiple']:.2f}×" if best else "—", best, delta_color="off")
-k[3].metric("Worst downside (P10)", f"{ok.loc[worst, 'p10_multiple']:.2f}×" if worst else "—", worst, delta_color="off")
+k[2].metric("Best median multiple", f"{ok.loc[best, 'median_multiple']:.2f}×" if best else "—", best, delta_color="off", delta_arrow="off")
+k[3].metric("Worst downside (P10)", f"{ok.loc[worst, 'p10_multiple']:.2f}×" if worst else "—", worst, delta_color="off", delta_arrow="off")
 
 # ---- Heatmap ---------------------------------------------------------------------------------------------------------
 left, right = st.columns([1.25, 1])
@@ -81,13 +82,18 @@ with right:
     fig = go.Figure()
     okc = cells[~cells.thin.astype(bool)]
     fig.add_trace(go.Scatter(x=okc.p10_multiple, y=okc.median_multiple, mode="markers", name="family × tier cell",
-                             marker=dict(size=np.sqrt(okc.n) * 2.2, color=cm.BLUE, opacity=0.65, line=dict(width=1, color="white")),
+                             marker=dict(size=np.sqrt(okc.n) * 2.2, color=cm.BLUE, opacity=0.45, line=dict(width=2, color="white")),
                              text=okc.index, customdata=np.c_[okc.n, okc.hit_rate],
                              hovertemplate="%{text}<br>median %{y:.2f}× · P10 %{x:.2f}×<br>n=%{customdata[0]:.0f}, hit %{customdata[1]:.0%}<extra></extra>"))
+    # direct labels point away from the crowd: right of the median P10 -> label on the left, and vice versa;
+    # vertical neighbours alternate above / below so close archetypes do not collide
+    order = arch.median_multiple.rank(method="first").astype(int)
+    label_pos = [("top " if k % 2 else "bottom ") + ("left" if x > arch.p10_multiple.median() else "right")
+                 for x, k in zip(arch.p10_multiple, order)]
     fig.add_trace(go.Scatter(x=arch.p10_multiple, y=arch.median_multiple, mode="markers+text", name="archetype (cluster)",
-                             marker=dict(size=np.sqrt(arch.n_multiple) * 2.2, color=cm.ORANGE, opacity=0.75, symbol="diamond",
-                                         line=dict(width=1, color="white")),
-                             text=arch["name"], textposition="top center", textfont=dict(size=10, color=cm.TEXT2),
+                             marker=dict(size=13, color=cm.ORANGE, symbol="diamond", line=dict(width=2, color="white")),
+                             text=arch["name"], textposition=label_pos, textfont=dict(size=10, color=cm.TEXT),
+                             cliponaxis=False,
                              customdata=np.c_[arch.n_multiple, arch.hit_rate],
                              hovertemplate="%{text}<br>median %{y:.2f}× · P10 %{x:.2f}×<br>n=%{customdata[0]:.0f}, hit %{customdata[1]:.0%}<extra></extra>"))
     fig.add_hline(y=2, line=dict(color=cm.MUTED, dash="dot"))
@@ -96,7 +102,7 @@ with right:
     fig.update_xaxes(title="P10 multiple (bad-case outcome) →  safer")
     fig.update_yaxes(title="median multiple → more typical upside")
     st.plotly_chart(cm.plotly_layout(fig, height=380), width="stretch")
-    st.caption("Up and right is better on both axes. Marker size ∝ √n. Thin cells are hidden.")
+    st.caption("Up and right is better on both axes. Circle size ∝ √n of the cell; archetypes are labelled diamonds. Thin cells are hidden.")
 
 # ---- Archetypes ------------------------------------------------------------------------------------------------------
 st.subheader("Project archetypes (clusters of pre-release profiles)")

@@ -1,8 +1,30 @@
 [theme]
 base = "light"
 primaryColor = "#257de0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f5f7"
 textColor = "#191919"
-font = "sans serif"
+linkColor = "#1757ac"
+borderColor = "#e7e7e7"
+dataframeBorderColor = "#eeeeee"
+dataframeHeaderBackgroundColor = "#f9f9f9"
+showWidgetBorder = true
+showSidebarBorder = true
+font = "sans-serif"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+headingFontSizes = ["2rem", "1.25rem", "1.05rem", "1rem", "0.95rem", "0.9rem"]
+baseFontSize = 14
+baseRadius = "0.5rem"
+metricValueFontSize = "1.45rem"
+metricValueFontWeight = 600
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+
+[theme.sidebar]
+backgroundColor = "#f9f9f9"
+secondaryBackgroundColor = "#ffffff"
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 maxUploadSize = 200

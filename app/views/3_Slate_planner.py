@@ -44,7 +44,8 @@ def apply_stance():
 
 
 st.session_state.setdefault("stance", "Balanced")
-apply_stance() if "w" not in st.session_state else None
+if "w" not in st.session_state:
+    apply_stance()
 with st.sidebar:
     st.markdown("### Manager inputs")
     budget_m = st.number_input("Slate budget, 2017 $M", 10.0, float(np.ceil(total / 1e6)),
@@ -96,8 +97,9 @@ with st.spinner("Solving the slate…"):
     sel, status, no_go, msg, value, eligible = run(pc, as_tuple(inp), tuple(lock), tuple(excl))
 
 # ---- Header and KPIs -------------------------------------------------------------------------------------------------
+cm.kicker("03 · Design → Choice · D4–D10")
 st.title("Slate planner")
-st.caption(f"Design → choice · decisions D4–D10. Pool: {len(pool)} candidates released {pl.BLOCK_LABEL.get(origin, '2018+')} "
+st.caption(f"Pool: {len(pool)} candidates released {pl.BLOCK_LABEL.get(origin, '2018+')} "
            f"with a credible budget, scored by model {origin} (fit ≤ {cm.FIT_END[origin]}). Candidates are treated as "
            "hypothetical pitches; no realized outcome is shown. ✎ = hand-entered.")
 if status == "infeasible":
@@ -110,7 +112,7 @@ if no_go:
     close = pool.assign(gap=np.maximum(p_min - pool.p_breakeven, 0)).sort_values(["gap", "p_breakeven"], ascending=[True, False]).head(8)
     st.dataframe(close[["label", "family", "tier", "budget", "R_med", "p_breakeven"]].rename(columns={"label": "closest to passing"}),
                  hide_index=True, width="stretch",
-                 column_config={"budget": st.column_config.NumberColumn(format="$%.0f"), "R_med": st.column_config.NumberColumn("median forecast", format="$%.0f"),
+                 column_config={"budget": st.column_config.NumberColumn("budget ($)", format="compact"), "R_med": st.column_config.NumberColumn("median forecast ($)", format="compact"),
                                 "p_breakeven": st.column_config.ProgressColumn("P(M ≥ 1/s)", min_value=0, max_value=1, format="%.2f")})
     st.stop()
 
@@ -119,13 +121,13 @@ if sel.sum() == 0:
     st.info("No film fits within this budget and these constraints. Raise the budget or relax a cap.")
 k = st.columns(6)
 k[0].metric("Films in slate", int(sel.sum()))
-k[1].metric("Spend", cm.money(spend), f"{cm.money(inp.budget - spend)} unspent", delta_color="off")
-k[2].metric("Profit proxy (median forecast)", cm.money(exp_p), f"ROC {exp_p / spend:.0%}" if spend else None, delta_color="off")
-k[3].metric("Conservative-bound profit", cm.money(con_p), f"ROC {con_p / spend:.0%}" if spend else None, delta_color="off")
+k[1].metric("Spend", cm.money(spend), f"{cm.money(inp.budget - spend)} unspent", delta_color="off", delta_arrow="off")
+k[2].metric("Profit proxy (median forecast)", cm.money(exp_p), f"ROC {exp_p / spend:.0%}" if spend else None, delta_color="off", delta_arrow="off")
+k[3].metric("Conservative-bound profit", cm.money(con_p), f"ROC {con_p / spend:.0%}" if spend else None, delta_color="off", delta_arrow="off")
 k[4].metric("Films with P(M ≥ 1/s) ≥ 50%", f"{(pool.p_breakeven[sel] >= 0.5).sum()} / {sel.sum()}")
 fam_share = pool[sel].groupby("family").budget.sum() / spend if spend else pd.Series(dtype=float)
 k[5].metric("Largest family share", cm.pct(fam_share.max()) if len(fam_share) else "—",
-            fam_share.idxmax() if len(fam_share) else None, delta_color="off")
+            fam_share.idxmax() if len(fam_share) else None, delta_color="off", delta_arrow="off")
 neg = sel & (value < 0)
 if policy == "mandatory" and neg.any():
     st.warning(f"{neg.sum()} film(s) in this slate have a negative risk-weighted forecast profit; they are there only to reach "
@@ -138,12 +140,12 @@ with tab1:
     sl = pool[sel].assign(value=value[sel]).sort_values("value", ascending=False)
     st.dataframe(sl[["label", "family", "tier", "archetype", "budget", "R_med", "R_lo", "R_hi", "p_breakeven", "value", "drivers"]],
                  hide_index=True, width="stretch", column_config={
-                     "label": "project", "budget": st.column_config.NumberColumn(format="$%.0f"),
-                     "R_med": st.column_config.NumberColumn("median forecast", format="$%.0f"),
-                     "R_lo": st.column_config.NumberColumn("80% low", format="$%.0f"),
-                     "R_hi": st.column_config.NumberColumn("80% high", format="$%.0f"),
+                     "label": "project", "budget": st.column_config.NumberColumn("budget ($)", format="compact"),
+                     "R_med": st.column_config.NumberColumn("median forecast ($)", format="compact"),
+                     "R_lo": st.column_config.NumberColumn("80% low ($)", format="compact"),
+                     "R_hi": st.column_config.NumberColumn("80% high ($)", format="compact"),
                      "p_breakeven": st.column_config.ProgressColumn("P(M ≥ 1/s)", min_value=0, max_value=1, format="%.2f"),
-                     "value": st.column_config.NumberColumn("risk-weighted profit", format="$%.0f"),
+                     "value": st.column_config.NumberColumn("risk-weighted profit ($)", format="compact"),
                      "drivers": "top SHAP drivers (log)"})
     c1, c2 = st.columns(2)
     with c1:
@@ -156,7 +158,7 @@ with tab1:
     with c2:
         mix = pool[sel].groupby("archetype").budget.sum() / inp.budget
         tiers = pool[sel].tier.value_counts().reindex(["Low", "Mid", "High"]).fillna(0)
-        fig = go.Figure(go.Bar(x=mix.values, y=mix.index, orientation="h", marker_color=cm.ORANGE,
+        fig = go.Figure(go.Bar(x=mix.values, y=mix.index, orientation="h", marker_color=cm.BLUE,
                                text=[cm.pct(v) for v in mix.values], textposition="outside"))
         if rho_c:
             fig.add_vline(x=rho_c, line=dict(color=cm.RED, dash="dot"), annotation_text=f"ρc = {rho_c:.0%}")

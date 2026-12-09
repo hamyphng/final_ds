@@ -15,8 +15,9 @@ cm.page_setup("Forecast explorer")
 s, block = cm.sidebar_common()
 d = cm.require_app_data()
 
+cm.kicker("02 · Design · D3 back, condition or drop one project")
 st.title("Forecast explorer")
-st.caption("Design · decision D3 (back, condition or drop one project). Forecast made about 4 weeks before release by "
+st.caption("Forecast made about 4 weeks before release by "
            "the frozen origin model for the project's release block. Money in 2017 $.")
 
 mode = st.radio("Project", ["Candidate from the pool (test.csv)", "Hypothetical project (enter by hand)"], horizontal=True)
@@ -100,12 +101,12 @@ p_be = pl.p_multiple([proj["yhat"]], [B], [proj["tier"]], res, 1 / s)[0]
 profit = s * proj["R_med"] - B if np.isfinite(B) else np.nan
 st.subheader(proj["title"])
 k = st.columns(6)
-k[0].metric("Median forecast", cm.money(proj["R_med"]), f"{proj['R_med'] / B:.2f}× budget" if np.isfinite(B) else None, delta_color="off")
-k[1].metric("80% interval", f"{cm.money(proj['R_lo'], 0)} – {cm.money(proj['R_hi'], 0)}")
+k[0].metric("Median forecast", cm.money(proj["R_med"]), f"{proj['R_med'] / B:.2f}× budget" if np.isfinite(B) else None, delta_color="off", delta_arrow="off")
+k[1].metric("80% interval", f"{cm.money(proj['R_lo'], 0)}–{cm.money(proj['R_hi'], 0)}")
 k[2].metric("75% lower bound", cm.money(proj["R_q25"]))
 k[3].metric("P(M ≥ 2)", cm.pct(proj["p_hit"]))
-k[4].metric(f"P(M ≥ 1/s = {1 / s:.1f}) · break-even", cm.pct(p_be))
-k[5].metric("Forecast profit proxy s·R − B", cm.money(profit))
+k[4].metric("P(break-even)", cm.pct(p_be), help=f"P(M ≥ 1/s = {1 / s:.1f}): chance revenue covers the break-even multiple.")
+k[5].metric("Profit proxy", cm.money(profit), help="Studio-profit proxy s·R − B at the median forecast.")
 st.caption(f"Budget {cm.money(B)} · tier **{proj['tier']}** · family **{proj['family']}** · archetype **{proj['archetype']}**"
            + (" · sequel" if proj.get("is_sequel") else ""))
 st.caption("The forecast is the **calibrated median**: the log forecast plus the median error of this budget tier in the "
@@ -120,8 +121,9 @@ with c1:
         mult = (np.exp(proj["yhat"] + r) - 1) / B
         fig = go.Figure(go.Histogram(x=np.log10(np.clip(mult, 1e-3, None)), nbinsx=30, marker_color=cm.BLUE, opacity=0.8,
                                      hovertemplate="multiple ≈ 10^%{x:.2f}<br>%{y} residuals<extra></extra>"))
-        for v, lab, col in [(1 / s, f"break-even {1 / s:.1f}×", cm.RED), (2, "hit 2×", cm.TEXT2)]:
-            fig.add_vline(x=np.log10(v), line=dict(color=col, dash="dot"), annotation_text=lab, annotation_font_color=cm.TEXT2)
+        for v, lab, col, pos in [(1 / s, f"break-even {1 / s:.1f}×", cm.RED, "top right"), (2, "hit 2×", cm.TEXT2, "top left")]:
+            fig.add_vline(x=np.log10(v), line=dict(color=col, dash="dot"), annotation_text=lab, annotation_position=pos,
+                          annotation_font_color=cm.TEXT2)
         ticks = [0.01, 0.1, 0.5, 1, 2, 5, 10, 50]
         fig.update_xaxes(tickvals=np.log10(ticks), ticktext=[f"{t:g}×" for t in ticks], title="revenue multiple R/B (log)")
         fig.update_yaxes(title="calibration residuals")

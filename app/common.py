@@ -27,7 +27,8 @@ APP_FILES = ["candidates", "contrib", "residuals", "train_films", "replay", "ran
 BLUE, ORANGE, GREEN, YELLOW, PINK, DGREEN, PURPLE, RED = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac",
                                                           "#008a17", "#6a4ce2", "#ec4647"]
 CATEGORICAL = [BLUE, ORANGE, GREEN, YELLOW, PINK, DGREEN, PURPLE, RED]
-MUTED, TEXT2, GRID = "#bdbdbd", "#666666", "#e6e6e6"
+MUTED, TEXT, TEXT2, GRID, BASELINE = "#bdbdbd", "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 DIVERGING = [[0, RED], [0.5, "#efefef"], [1, BLUE]]
 
@@ -40,8 +41,35 @@ STANCES = {"Aggressive": "aggressive", "Balanced": "balanced", "Conservative": "
 PERSIST = ["s", "block", "market_origin", "stance", "w", "rho", "hmax"]
 
 
+CSS = f"""
+<style>
+html, body, [class*="css"] {{ font-family: {FONT}; }}
+.block-container {{ max-width: 1320px; padding-top: 2.2rem; padding-bottom: 4rem; }}
+h1 {{ letter-spacing: -0.02em; margin-bottom: .15rem !important; }}
+h2, h3 {{ letter-spacing: -0.01em; margin-top: 1.4rem !important; }}
+[data-testid="stCaptionContainer"] {{ color: {TEXT2}; }}
+/* stat tiles */
+[data-testid="stMetric"] {{ background: #fff; border: 1px solid rgba(11,11,11,.10); border-radius: 10px;
+    padding: 12px 16px 10px; }}
+[data-testid="stMetricLabel"] p {{ color: {TEXT2}; font-size: .8rem; }}
+[data-testid="stMetricDelta"] {{ font-size: .8rem; }}
+/* charts sit in a quiet card */
+[data-testid="stPlotlyChart"] {{ border: 1px solid rgba(11,11,11,.08); border-radius: 10px; padding: 6px 6px 2px;
+    background: #fff; }}
+[data-testid="stExpander"] details {{ border-color: rgba(11,11,11,.10); border-radius: 10px; }}
+[data-testid="stSidebar"] h3 {{ font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: {TEXT2}; }}
+.kicker {{ font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: {TEXT2};
+    margin-bottom: .1rem; }}
+.page-card .kicker {{ margin-bottom: .35rem; }}
+.page-card p {{ color: {TEXT2}; font-size: .9rem; margin-bottom: 0; }}
+footer, [data-testid="stAppDeployButton"] {{ display: none !important; }}
+</style>
+"""
+
+
 def page_setup(title: str, icon: str = "🎬") -> None:
     st.set_page_config(page_title=f"{title} · Film Slate DSS", page_icon=icon, layout="wide")
+    st.markdown(CSS, unsafe_allow_html=True)
     for k in PERSIST:                       # keep widget values when the user changes page
         if k in st.session_state:
             st.session_state[k] = st.session_state[k]
@@ -64,11 +92,46 @@ def pct(x: float, digits: int = 0) -> str:
     return "—" if x is None or not np.isfinite(x) else f"{x:.{digits}%}"
 
 
+def kicker(text: str) -> None:
+    """Small uppercase label above a page title (phase · decisions)."""
+    st.markdown(f'<div class="kicker">{text}</div>', unsafe_allow_html=True)
+
+
 def plotly_layout(fig, height: int = 360, **kw):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), font=dict(size=12),
-                      plot_bgcolor="white", paper_bgcolor="white", legend=dict(orientation="h", y=-0.2), **kw)
-    fig.update_xaxes(showgrid=True, gridcolor=GRID, zeroline=False)
-    fig.update_yaxes(showgrid=True, gridcolor=GRID, zeroline=False)
+    """House chart style: hairline solid grid, recessive axes in secondary ink, left-aligned title, legend only for
+    two or more series, thin rounded bars, white-ringed markers, quiet tooltip."""
+    title = kw.pop("title", None)
+    n_series = sum(1 for t in fig.data if t.showlegend is not False and t.type not in ("heatmap", "waterfall"))
+    fig.update_layout(
+        height=height, margin=dict(l=8, r=12, t=52 if title else 16, b=8),
+        font=dict(family=FONT, size=12, color=TEXT),
+        title=dict(text=title, x=0, xanchor="left", y=0.97, font=dict(size=14, color=TEXT)) if title else None,
+        plot_bgcolor="white", paper_bgcolor="white",
+        legend=dict(orientation="h", x=0, xanchor="left", y=-0.16, yanchor="top", font=dict(color=TEXT2, size=11),
+                    bgcolor="rgba(0,0,0,0)"),
+        hoverlabel=dict(bgcolor="white", bordercolor=GRID, font=dict(family=FONT, color=TEXT, size=12)),
+        bargap=0.35, bargroupgap=0.12, barcornerradius=4,
+        modebar=dict(bgcolor="rgba(0,0,0,0)", color=BASELINE, activecolor=TEXT2),
+    )
+    if any(t.type == "histogram" for t in fig.data):
+        fig.update_layout(bargap=0.08)              # a histogram's bins touch: only a hairline gap
+    if n_series < 2 and "showlegend" not in kw:
+        fig.update_layout(showlegend=False)
+    fig.update_layout(**kw)
+    heat = any(t.type == "heatmap" for t in fig.data)
+    axis = dict(showgrid=not heat, gridcolor=GRID, gridwidth=1, zeroline=False, showline=not heat, linecolor=BASELINE,
+                linewidth=1, ticks="", tickfont=dict(color=TEXT2, size=11), title_font=dict(color=TEXT2, size=12))
+    fig.update_xaxes(**axis)
+    fig.update_yaxes(**(axis | dict(showline=False)))
+    fig.update_traces(marker_line=dict(color="white", width=1.5), selector=dict(type="scatter", mode="markers"))
+    fig.update_annotations(font=dict(color=TEXT2, size=11))
+    # end labels outside horizontal bars: in text ink, with room so they are never clipped
+    fig.update_traces(textfont=dict(color=TEXT2, size=11), cliponaxis=False, selector=dict(type="bar"))
+    hb = [t for t in fig.data if t.type == "bar" and t.orientation == "h" and t.text is not None and t.x is not None]
+    if hb and not any(t.base is not None for t in hb):
+        xmax = max(float(np.nanmax(np.asarray(t.x, float))) for t in hb)
+        if xmax > 0 and fig.layout.xaxis.range is None:
+            fig.update_xaxes(range=[0, xmax * 1.18])
     return fig
 
 
@@ -147,9 +210,8 @@ def app_data() -> dict | None:
 def require_app_data() -> dict:
     d = app_data()
     if d is None:
-        st.warning("This page needs the per-film data built from the Kaggle files. Run `python run_pipeline.py` "
-                   "then `python app/build_data.py` locally, and either commit `app/data/` or upload "
-                   "`app/app_data.zip` on the Home page.")
+        st.warning("This page needs the per-film data. **Upload `app/app_data.zip` in the sidebar (left).** "
+                   "Build it locally with `python run_pipeline.py` then `python app/build_data.py`.")
         st.stop()
     return d
 
@@ -178,7 +240,15 @@ def sidebar_common(show_block: bool = True) -> tuple[float, str]:
         d = app_data()
         st.divider()
         if d is None:
-            st.caption("Per-film data: **not loaded** (pages 2–3 and part of 4 need it).")
+            st.caption("Per-film data: **not loaded** (pages 2–3 and part of 4 need it). "
+                       "Upload `app/app_data.zip` (built with `python app/build_data.py`):")
+            up = st.file_uploader("Upload app_data.zip", type="zip", key="sidebar_upload")
+            if up is not None:
+                try:
+                    st.session_state["uploaded_app_data"] = read_zip(up.getvalue())
+                    st.rerun()
+                except Exception as e:  # noqa: BLE001
+                    st.error(f"Could not read the zip: {e}")
         else:
             st.caption(f"Per-film data built {d.get('meta', {}).get('built', '?')}.")
         st.caption("Frozen artifacts only: no model is retrained in the app.")

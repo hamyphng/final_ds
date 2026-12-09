@@ -139,8 +139,9 @@ final_proj/
 │   └── results/               step3_*, baselines_*, step4_* (incl. step4_predictions.parquet), step5_*, squeeze_* tables
 │
 ├── app/
-│   ├── streamlit_app.py       DSS entry point (Home)
-│   ├── pages/                 1 Market scorecard · 2 Forecast explorer · 3 Slate planner · 4 Evidence
+│   ├── streamlit_app.py       DSS entry point (router: st.navigation)
+│   ├── home.py                Home page
+│   ├── views/                 1 Market scorecard · 2 Forecast explorer · 3 Slate planner · 4 Evidence
 │   ├── common.py              shared loaders, sidebar, formatting
 │   ├── build_data.py          builds app/data/ (per-film data) from the pipeline outputs
 │   └── requirements.txt       runtime dependencies for Streamlit Community Cloud
@@ -194,7 +195,7 @@ streamlit run app/streamlit_app.py   # opens http://localhost:8501
 
 **Forecast level used by the dashboard:** the **calibrated median**, exp(ŷ + median calibration residual of the film's tier) − 1, not the Duan-smeared mean. The smeared mean overstated block revenue 1.4–3× (`07_evaluation` §7) and often sat above the 80% interval. The median always lies between the 75% lower bound and the top of the 80% interval. The retrospective replay (page 4) uses the same median for S3, S4 and the risk stances.
 
-**Deploying on Streamlit Community Cloud:** main file `app/streamlit_app.py`, Python 3.12. Dependencies come from `app/requirements.txt`. Pages 2–3 need the per-film data, which is derived from the Kaggle files. Either commit `app/data/` (check the competition's data rules first) or keep it out of the repository and upload `app/app_data.zip` on the Home page at the start of each session.
+**Deploying on Streamlit Community Cloud:** main file `app/streamlit_app.py`, Python 3.12. Dependencies come from `app/requirements.txt`. Pages 2–3 need the per-film data, which is derived from the Kaggle files. Either commit `app/data/` (check the competition's data rules first) or keep it out of the repository and upload `app/app_data.zip` with the sidebar uploader at the start of each session.
 
 ### Manual steps in Step 1
 
