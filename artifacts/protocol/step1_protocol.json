@@ -1,7 +1,7 @@
 {
   "plan_revision": 8,
-  "written": "2026-12-09T03:23:29",
-  "frozen": false,
+  "written": "2026-12-09T10:46:42",
+  "frozen": true,
   "random_state": 42,
   "study_window": [
     1990,

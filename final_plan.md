@@ -275,7 +275,8 @@ Genre families are **simplified managerial categories** for slate planning, not 
 
 ### 7.3 Back-transformation
 
-- **Point forecasts (S3, S4, all dollar metrics):** Duan smearing, so the forecast estimates the *mean* revenue: $\hat R = e^{\hat y}\cdot \overline{e^{r}} - 1$, where $r = y - \hat y$ are the residuals on the **calibration years** of that origin. Checked on the evaluation block. Don't just exponentiate.
+- **Point forecasts for the slate and the planner (S3, S4, risk stances, app), Revision 12:** the **calibrated median**, $\hat R^{med}_i = \exp(\hat y_i + q_{0.50}) - 1$, where $q_{0.50}$ is the median calibration residual $r = y - \hat y$ of the film's tier (same Mondrian groups and pooled fallback as the interval, §7.4). It needs no smearing factor and always lies between the 75% lower bound and the top of the 80% interval.
+- **Duan-smeared mean (evaluation only):** $\hat R = e^{\hat y}\cdot \overline{e^{r}} - 1$ on the calibration years, as originally planned. Step 5 still reports its dollar calibration (`07_evaluation` §7). It overstated block revenue 1.4–3×, which is why the slate uses the median (Revision 12).
 - **Conservative bound (S5):** $\tilde R_i = \exp(\hat y_i + q_{0.25}) - 1$, with **no smearing factor**. Exponentiation preserves quantiles, so this stays a genuine 25th-percentile (75% lower) bound. Multiplying by $\overline{e^r}$ would push it up and break its coverage meaning. Interval endpoints are converted the same way.
 
 ### 7.4 Prediction intervals and probabilities (split conformal)
@@ -360,8 +361,8 @@ and, optionally, the segment cap $\sum_{i \in c} x_i B_i \le \rho_c \cdot \text{
 | S0 | Hindsight oracle | Actual revenue | Ceiling: the best possible slate |
 | S1 | Random ranking | Random-order greedy fill (below), 1,000 draws, averaged | Baseline luck |
 | S2 | Historical cell | Cell median multiple × $B_i$ | Rules of thumb |
-| S3 | Budget-only model | Smeared forecast (mean) | Value of budget alone |
-| S4 | **Main model** | Smeared LightGBM forecast (mean) | Value of richer prediction |
+| S3 | Budget-only model | Calibrated median forecast (§7.3, Revision 12) | Value of budget alone |
+| S4 | **Main model** | Calibrated median LightGBM forecast (§7.3, Revision 12) | Value of richer prediction |
 | S5 | **Main model, conservative** | $\exp(\hat y_i + q_{0.25}) - 1$: the 75% conformal lower bound, **not smeared** (§7.3) | Value of using uncertainty |
 
 **Random-order greedy fill (used for S1).** (1) Shuffle the pool with a recorded seed. (2) Walk down the shuffled list and add a film if the slate still satisfies the budget, family-cap and tentpole constraints; otherwise skip it. (3) Continue to the end of the list. (4) If the slate spends less than 90% of Budget, discard it and draw again. The discard rate is reported. This gives a uniform-in-order random feasible slate under exactly the constraints the other strategies face.
@@ -407,7 +408,7 @@ The secondary slate descriptives are realized multiple $\sum R / \sum B$, hit ra
 
 ### 10.2 Risk-stance scenarios (also used by the Slate Planner)
 
-One risk weight $w$ blends the mean and conservative forecasts: $\tilde R_i = (1-w)\,\hat R^{mean}_i + w\,\hat R^{q25}_i$.
+One risk weight $w$ blends the central and conservative forecasts: $\tilde R_i = (1-w)\,\hat R^{med}_i + w\,\hat R^{q25}_i$. The central forecast is the calibrated median since Revision 12.
 
 | Scenario | $w$ | $\rho$ | $H_{max}$ |
 | --- | --- | --- | --- |
@@ -449,7 +450,7 @@ A candidate must never be scored by a model that learned from films released aft
 ### 11.2 App: Streamlit + Plotly, 4 pages
 
 1. **Market scorecard (intelligence):** family × tier heatmap (median multiple, hit rate, P10 multiple, *n*), with a year filter. A **project-archetype** view shows each cluster's name, description, profile and return/downside summary.
-2. **Forecast explorer (design):** pick a candidate, or enter a hypothetical project (genre, budget, sequel, month, director's history...). It shows the mean forecast, the 80% conformal interval, $\widehat P(M \ge 2)$ and $\widehat P(M \ge 1/s)$ from the empirical calibration residuals (§7.4), the project's archetype, and a SHAP breakdown. A hypothetical project dated 2018 or later uses the Forward model (E); one dated 2010–2017 uses the origin for its block.
+2. **Forecast explorer (design):** pick a candidate, or enter a hypothetical project (genre, budget, sequel, month, director's history...). It shows the calibrated median forecast, the 80% conformal interval, $\widehat P(M \ge 2)$ and $\widehat P(M \ge 1/s)$ from the empirical calibration residuals (§7.4), the project's archetype, and a SHAP breakdown. A hypothetical project dated 2018 or later uses the Forward model (E); one dated 2010–2017 uses the origin for its block.
 3. **Slate Planner (design → choice), the forward-looking core:**
    - **Candidate pool:** `test.csv` films with a credible budget, released in **one selectable planning block** (2010–11, 2012–13, 2014–15 or 2016–17; default the latest) and scored by that block's origin model. They're treated as *hypothetical pitches*: they're real, already-released films, and no realized outcomes are shown.
    - **Manager inputs:** total budget, risk stance (Aggressive / Balanced / Conservative, or a custom $w$), studio share $s$, genre cap $\rho$, optional **archetype cap** $\rho_c$ (off by default), tentpole cap $H_{max}$, **investment policy** (below), and per-project **lock-in / exclude** switches.
@@ -462,7 +463,7 @@ A candidate must never be scored by a model that learned from films released aft
      | No-go allowed | Flexible, plus hurdles: a film is eligible only if $\widehat P(M_i \ge 1/s) \ge p_{min}$ (default 0.5), and the slate's risk-weighted return on capital spent must be at least $h$ (default 10%). If no slate passes, the recommendation is **"invest nothing this period"**, with the closest-to-passing candidates listed | The committee wants an explicit stop signal |
 
      Defaults are shown on the page, and $p_{min}$ and $h$ are manager inputs.
-   - **Output:** the recommended slate as a table (forecast, interval, $\widehat P(M \ge 1/s)$, archetype, top-3 SHAP drivers per film) and slate totals: spend and unspent budget, **expected profit proxy and expected return on capital actually spent**, conservative-bound profit, and genre, tier and archetype mix.
+   - **Output:** the recommended slate as a table (forecast, interval, $\widehat P(M \ge 1/s)$, archetype, top-3 SHAP drivers per film) and slate totals: spend and unspent budget, **profit proxy and return on capital actually spent, both at the calibrated median forecast**, conservative-bound profit, and genre, tier and archetype mix.
    - **Scenario comparison:** the three risk-stance slates side by side, showing overlapping films, expected vs conservative profit, and concentration.
    - **What-if:** sliders for $s$ and budget re-solve instantly, and a small sensitivity chart shows slate profit as $s$ and budget vary. A "**pick robustness**" score shows the share of 200 subsample re-solves (80% of the pool) that include each film, marking robust vs marginal picks. Adding a hypothetical project from page 2 shows whether it would enter the slate.
 4. **Evidence (review):** the retrospective replay from Steps 6–7 for each block and scenario, with profit difference against the baselines, subsampling interval, permutation p-value, ranking metrics and interval coverage. It's labelled as historical evidence for trusting the planner.
@@ -538,7 +539,7 @@ The app loads frozen artifacts (origin models, clusterings, Steps 5–7 outputs)
 - **The Slate Planner's candidates are not real pitches:** `test.csv` films were made and released. They stand in for a pipeline so the decision process can be shown, and the planner's recommendations have no realized outcome to check. Each candidate is scored only by a model from before its release period, but test films released before 2010 can't be planned for. Trust in them rests on the retrospective evidence (Step 6).
 - **The slate step is retrospective ranking:** the pool is films that were actually made and released, not a studio's real pipeline of pitches. Forecasts are made 4 weeks before release, not at green-light, and choosing a film can't change its outcome. The results show ranking value on released films only. They are not evidence that real green-light decisions would improve.
 - **Conformal assumptions:** the intervals assume calibration and evaluation years are exchangeable. Market drift can break this, so block-level coverage is reported.
-- **The last block is short:** the data ends in August 2017, so the 2016–17 block covers about 1.5 years (165 films, 125 with a credible budget), and its results are the noisiest.
+- **The last block is short:** the data ends in August 2017, so the 2016–17 block covers about 1.5 years (164 films, 124 with a credible budget), and its results are the noisiest. The block meets the ≥ 150-film rule (§8) on all films, but its **credible-budget slate pool (124) is below 150**. Decided at the protocol freeze: the block is **kept as is** (not merged, no 3-block fallback), and its slate results are read as the least reliable of the four.
 - **Missing credits:** a few major films have no cast or crew in the Kaggle file, so their track records are imputed (`credits_missing`), not observed.
 - **Few independent periods:** 4 evaluation blocks. Differences are shown block by block, and pooled confidence intervals are wide. Resampling films doesn't add independent years.
 - **Observational:** genre, budget and segment differences are associations, not causal effects. SHAP describes the model, not the market.
@@ -602,3 +603,4 @@ This table supersedes the earlier per-round tables. Cast and crew **size** count
 | Revision 9 | Per-origin clustering refits are **warm-started** from the previous origin's archetypes (origin A from scratch); Hungarian matching kept as a check; size rule and ARI vs previous origin checked at every origin; plain-refit SSE reported as a diagnostic. Decided after Step 3 found a near-tie between K-means optima at origin D (plain refit: 3.3% cluster; warm start: SSE +0.5%, smallest cluster 13%). Uses fit-year films only, so no new leakage | §6.2, §16 |
 | Revision 10 | Notebooks reorganised into an 8-stage pipeline following Karpathy's *Recipe for Training Neural Networks* (01 audit, 02 prepare, 03 explore, 04 segments, **05 baselines** (new: evaluation skeleton, input-independent baseline, shuffled-target leak trap, overfit-a-tiny-batch check), 06 models (adds a capacity curve), 07 evaluation, **08 squeeze** (new, post-hoc)); `run_pipeline.py` runs tests and stages in order with hand-over assertions. Time-context features built with the ≥ 28-day rule (§5.1); the lean set of 3 forms the sensitivity feature set `main_time`. Post-hoc experiments (`main_time`, time-decay weights, Ridge + LightGBM average) are decided on the tuning folds with a pre-registered rule and never change the main model | §5.2–5.3, §7, deliverables of §4–§8 |
 | Revision 11 | Genre switch rule amended: switch to the priority order only if it agrees with Wikipedia better than the first-listed rule on the same 30 films. Decided after the spot-check (first-listed 10/30 disagree, priority order 11/30), which the original rule would have switched to a worse-fitting rule. The spot-check never uses revenue or budget, so the change cannot favour any result. Outcome: first-listed rule kept | §6.1 |
+| Revision 12 | Slate, planner and app use the **calibrated median forecast** $\exp(\hat y + q_{0.50}) - 1$ (median calibration residual of the film's tier) instead of the Duan-smeared mean for S3, S4 and the risk stances. Decided after Step 5: the smeared mean overstated block revenue 1.4–3× (LightGBM Σ actual / Σ forecast 0.34–0.73) and often exceeded the 80% interval. The plain $e^{\hat y}$ was rejected because the model under-forecasts the credible-budget tiers (median residual +0.4 to +0.55), which put it below the 75% lower bound for some films. Step 5 evaluation is unchanged and still reports the smeared mean | §7.3, §9.2, §10.2, §11.2 |

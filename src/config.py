@@ -1,4 +1,4 @@
-"""Frozen protocol (final_plan.md, Revision 11). Confirmed in Step 1 (01_data_audit), then not changed."""
+"""Frozen protocol (final_plan.md, Revision 12). Confirmed in Step 1 (01_data_audit), then not changed."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

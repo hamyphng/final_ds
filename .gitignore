@@ -8,3 +8,7 @@ data/raw/*.csv
 # Derived per-film data from the Kaggle files (regenerate with 01_prepare / 04_models; not redistributed)
 data/processed/*.parquet
 artifacts/results/step4_predictions.parquet
+
+# Dashboard per-film data (derived from Kaggle; rebuild with app/build_data.py)
+app/data/
+app/app_data.zip

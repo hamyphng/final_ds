@@ -9,9 +9,9 @@ The project builds a **decision support system (DSS)** for a studio slate commit
 3. **Prescribes** a budget-constrained slate (0–1 knapsack) and tests retrospectively whether forecast-ranked slates beat simpler rankings.
 4. **Supports the decision** in a Streamlit *Slate Planner*. It offers three risk stances, investment policies (mandatory, flexible, or no-go allowed) and what-if analysis.
 
-The full protocol is in [final_plan.md](final_plan.md) (Revision 11), and it takes precedence over this README.
+The full protocol is in [final_plan.md](final_plan.md) (Revision 12), and it takes precedence over this README.
 
-**Status:** Steps 1–5 run end to end as an **8-stage notebook pipeline** (section 2), plus a stage of post-hoc experiments. One command runs everything: `python run_pipeline.py`. The scope stops at evaluation. Steps 6–8 (slate optimization, robustness, the Streamlit app) are planned but not built. All results are provisional until the manual sheets in `data/manual/` are filled in and the Step 1 protocol is frozen.
+**Status:** Steps 1–5 run end to end as an **8-stage notebook pipeline** (section 2), plus a stage of post-hoc experiments. One command runs everything: `python run_pipeline.py`. The **Streamlit dashboard (Step 8)** is built on top of the frozen artifacts (section 4, "The dashboard"), with the slate solver of Step 6 and a light retrospective replay; the full Step 6–7 notebooks (1,000 permutations and subsamples, robustness checks) are still to do. The manual sheets in `data/manual/` are done and the Step 1 protocol is **frozen** (`artifacts/protocol/step1_protocol.json`, `"frozen": true`).
 
 ---
 
@@ -74,7 +74,7 @@ The notebooks follow the order of Andrej Karpathy's [*A Recipe for Training Neur
 4. **findings** that give the numbers;
 5. **hand-over checks**: assertions that stop the pipeline if this stage's output is not what the next stage needs.
 
-**Steps of the plan not built** (scope stops at evaluation): 6 optimization (`slate`, `inference`), 7 robustness and scenarios, 8 DSS app (`planner`, `app/`).
+**Steps of the plan not fully built:** 6 optimization notebook (`inference` with 1,000 permutations and subsamples) and 7 robustness and scenarios. The solver (`slate`), the planner logic (`planner`) and the DSS app (`app/`) exist; see section 4, "The dashboard".
 
 ### Key design decisions
 
@@ -93,7 +93,7 @@ The notebooks follow the order of Andrej Karpathy's [*A Recipe for Training Neur
 ```
 final_proj/
 ├── README.md                  this file
-├── final_plan.md              full protocol, Revision 11 (source of truth)
+├── final_plan.md              full protocol, Revision 12 (source of truth)
 ├── requirements.txt           pinned for Python 3.11 / 3.12 (PuLP 2.x for the bundled CBC solver)
 │
 ├── data/
@@ -128,8 +128,9 @@ final_proj/
 │   ├── models.py       ✔      design matrices, constant / benchmark / budget-only, Ridge, LightGBM, time-decay weights, averaging, tuning, smearing
 │   ├── conformal.py    ✔      Mondrian split conformal by tier, P(M >= m)
 │   ├── evaluate.py     ✔      rolling-origin harness and metrics (accuracy, coverage, hits, Brier, reliability)
-│   ├── slate.py · inference.py             Steps 6 and 7
-│   └── planner.py                          Step 8
+│   ├── slate.py        ✔      0-1 knapsack (PuLP / CBC) with spend floor and caps; S1 random greedy fill; risk-weighted forecast
+│   ├── planner.py      ✔      origin per candidate, P(M >= m) from residuals, investment policies, pick robustness, hand-entered projects
+│   └── inference.py                        Step 6 permutation / subsampling (still a stub)
 │
 ├── artifacts/
 │   ├── protocol/              step1_protocol.json (Step 1 decisions), step3_clustering.json (method and k)
@@ -138,8 +139,11 @@ final_proj/
 │   └── results/               step3_*, baselines_*, step4_* (incl. step4_predictions.parquet), step5_*, squeeze_* tables
 │
 ├── app/
-│   ├── streamlit_app.py       DSS entry point
-│   └── pages/                 1 Market scorecard · 2 Forecast explorer · 3 Slate planner · 4 Evidence
+│   ├── streamlit_app.py       DSS entry point (Home)
+│   ├── pages/                 1 Market scorecard · 2 Forecast explorer · 3 Slate planner · 4 Evidence
+│   ├── common.py              shared loaders, sidebar, formatting
+│   ├── build_data.py          builds app/data/ (per-film data) from the pipeline outputs
+│   └── requirements.txt       runtime dependencies for Streamlit Community Cloud
 │
 ├── tests/                     test_parsing.py ✔, test_no_leakage.py ✔, test_segmentation.py ✔, test_time_features.py ✔, test_models.py ✔ (20 tests)
 ├── figures/                   exported figures (step1_*, step2*, step3_*, baselines_*, models_*, step4_*, step5_*, squeeze_*)
@@ -172,6 +176,26 @@ Or open `notebooks/` in Jupyter and run 01 → 08 in order.
 
 Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 
+### The dashboard (Step 8)
+
+```powershell
+python run_pipeline.py               # once: produces data/processed/*.parquet and artifacts/results/step4_predictions.parquet
+python app/build_data.py             # writes app/data/*.parquet and app/app_data.zip (about 1 minute)
+streamlit run app/streamlit_app.py   # opens http://localhost:8501
+```
+
+| Page | Phase | What it does | Needs app/data |
+|---|---|---|---|
+| Home | | decisions D1–D11, data status, upload of `app_data.zip` | no |
+| 1 Market scorecard | Intelligence | family × tier heatmap (thin cells greyed), risk–return map, archetype cards, yearly trends | trends only |
+| 2 Forecast explorer | Design | candidate or hand-entered project: calibrated median forecast, 80% interval, 75% lower bound, P(M ≥ 2), P(M ≥ 1/s), SHAP waterfall, similar past films | yes |
+| 3 Slate planner | Design → Choice | live knapsack: budget, risk stance / w, s, ρ, ρc, Hmax, policy (mandatory / flexible / no-go), lock / exclude; three-stance comparison, frontier, what-if on s and budget, pick robustness, cost of constraints, decision log | yes |
+| 4 Evidence | Review | Step 5 accuracy, coverage, Brier; retrospective slate ranking per block (Δ / budget vs S1–S3, permutation p, precision@k, NDCG) | slate tab only |
+
+**Forecast level used by the dashboard:** the **calibrated median**, exp(ŷ + median calibration residual of the film's tier) − 1, not the Duan-smeared mean. The smeared mean overstated block revenue 1.4–3× (`07_evaluation` §7) and often sat above the 80% interval. The median always lies between the 75% lower bound and the top of the 80% interval. The retrospective replay (page 4) uses the same median for S3, S4 and the risk stances.
+
+**Deploying on Streamlit Community Cloud:** main file `app/streamlit_app.py`, Python 3.12. Dependencies come from `app/requirements.txt`. Pages 2–3 need the per-film data, which is derived from the Kaggle files. Either commit `app/data/` (check the competition's data rules first) or keep it out of the repository and upload `app/app_data.zip` on the Home page at the start of each session.
+
 ### Manual steps in Step 1
 
 1. **`data/manual/year_check.csv`:** look up each film on IMDb and fill in `confirmed_year`. Three are real 1915–16 films.
@@ -179,7 +203,7 @@ Every random step uses `RANDOM_STATE = 42` from `src/config.py`.
 3. **`data/manual/company_aliases.csv`:** set `confirmed = yes` for real duplicates, and leave false matches blank. **Done:** 117 of 146 pairs confirmed (spelling or suffix variants of one company, e.g. "Columbia Pictures Corporation" → "Columbia Pictures"). Left blank: different companies grouped by mistake (the Cyrillic names mapped to "Company Films", Europa Film vs Europa Corp, Fox Films Ltd. vs Fox Film Corporation), generic names, and TV channels vs their film arms (BBC, HBO, M6, Comedy Central).
 4. **`data/manual/money_review.csv`** (150 rows): fill in `corrected_value` only where the error is clear. `suggested_value` is a hint only. **Decision: left blank.** Accepting every hint turned obscure films into blockbusters (revenues of $500–900M), so no money value is changed.
 
-Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.py`.
+Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.py`. **Done:** the protocol is frozen.
 
 `04_segments` takes the longest (the bootstrap grid). It limits BLAS threads itself, because unlimited threads ran out of memory on this machine.
 
@@ -192,12 +216,12 @@ Then set `FREEZE = True` in `01_data_audit.ipynb` and run `python run_pipeline.p
 - Track records only cover films within this sample, and a few major films have no credits.
 - The profit proxy $sR - B$ ignores marketing. The 2× hit threshold is a rule of thumb.
 - The slate test ranks released films retrospectively, and the planner's candidates are not real pitches.
-- There are only 4 evaluation blocks, and the last one is about 1.5 years long.
+- There are only 4 evaluation blocks, and the last one is about 1.5 years long. Its credible-budget slate pool has 124 films, below the 150 the plan aims for; it is kept as is and read as the least reliable block.
 - Clusters are descriptive archetypes, not natural market categories.
 
 ---
 
-## 6. Results so far (provisional)
+## 6. Results (protocol frozen)
 
 Genre families use the first-listed rule (`family_first`), confirmed by the genre spot-check (Revision 11). The year check is done (4 release years corrected). The company aliases are confirmed. The money review was left blank on purpose (see the manual-sheet notes). The details are in each notebook's findings section.
 
@@ -243,4 +267,4 @@ Genre families use the first-listed rule (`family_first`), confirmed by the genr
 
 * the forecast level used by the slate (smearing);
 * the hit rule;
-* the threshold for the short 2016–17 block.
+* ~~the threshold for the short 2016–17 block~~ decided: kept as is, a known limitation (§5).

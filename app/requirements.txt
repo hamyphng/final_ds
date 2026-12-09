@@ -1,0 +1,12 @@
+# Runtime dependencies of the Streamlit app (Streamlit Community Cloud reads this file next to the entrypoint).
+# scikit-learn is pinned to the version that pickled artifacts/origins/*/models.joblib and clustering.joblib.
+streamlit>=1.50
+pandas>=2.0,<3
+numpy>=1.24
+scipy>=1.11
+scikit-learn==1.9.1
+lightgbm>=4.0
+pulp>=2.8,<3
+plotly>=5.18
+pyarrow>=14.0
+joblib>=1.3

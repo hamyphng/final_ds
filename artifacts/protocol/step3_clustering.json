@@ -4,7 +4,7 @@
   "selection_period": "1990\u20132007",
   "n_films": 1252,
   "family_rule": "family_first",
-  "genre_rule_frozen": false,
+  "genre_rule_frozen": true,
   "inputs": [
     "log_budget_2017",
     "n_genres",
