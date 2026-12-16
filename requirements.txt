@@ -1,14 +1,16 @@
-pandas>=2.0
-numpy>=1.24
-scikit-learn>=1.3
-scipy>=1.11
-matplotlib>=3.7
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.10
+matplotlib>=3.8
 seaborn>=0.13
-pyarrow>=14.0
-jupyter
-plotly>=5.18
-streamlit>=1.31
-# optional
-lightgbm
-shap
-pulp
+joblib>=1.3
+streamlit>=1.35
+jupyterlab>=4.1
+ipykernel>=6.29
+nbformat>=5.10
+
+# [ADVANCED - optional] uncomment if you use them
+# xgboost
+# lightgbm
+# shap
+# pulp

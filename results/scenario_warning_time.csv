@@ -1,0 +1,4 @@
+,roc_auc_mean,roc_auc_std,pr_auc_mean,pr_auc_std
+At admission,0.769,0.017,0.687,0.022
+End of semester 1 (main),0.935,0.011,0.929,0.011
+End of semester 2,0.947,0.012,0.943,0.012

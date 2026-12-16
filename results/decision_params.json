@@ -1,0 +1,6 @@
+{
+  "threshold": 0.46228472354489714,
+  "value_cut": 7,
+  "default_k": 100,
+  "model": "random_forest"
+}

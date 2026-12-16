@@ -1,0 +1,5 @@
+,roc_auc_mean,roc_auc_std,pr_auc_mean,pr_auc_std
+random_forest,0.935,0.011,0.929,0.011
+logreg,0.934,0.009,0.928,0.009
+tree,0.915,0.011,0.887,0.013
+dummy,0.5,0.0,0.392,0.001

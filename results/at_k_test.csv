@@ -1,0 +1,13 @@
+k,ranking,precision_at_k,lift_at_k,dropouts_reached,units_at_k
+50,Model: P(dropout),1.0,2.556,50,280.0
+50,B1 random,0.5,1.278,25,162.0
+50,B2 most failed units,1.0,2.556,50,336.0
+50,B3 debtor first,0.96,2.454,48,294.0
+100,Model: P(dropout),1.0,2.556,100,570.0
+100,B1 random,0.43,1.099,43,268.0
+100,B2 most failed units,0.98,2.505,98,609.0
+100,B3 debtor first,0.78,1.994,78,468.0
+150,Model: P(dropout),0.987,2.522,148,849.0
+150,B1 random,0.453,1.159,68,408.0
+150,B2 most failed units,0.973,2.488,146,871.0
+150,B3 debtor first,0.847,2.164,127,751.0
