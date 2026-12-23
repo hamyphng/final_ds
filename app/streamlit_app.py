@@ -2,7 +2,7 @@
 
 Reads saved results only; never retrains.
 Run:  streamlit run app/streamlit_app.py
-Needs notebooks/student_support_dss.ipynb to have run (it writes results/ and data/processed/clean.csv).
+Needs notebooks/student_support_dss.ipynb to have run (it writes everything the app reads into results/).
 Visual style: green rail + dark-green KPI tiles + white cards (theme colours in .streamlit/config.toml).
 """
 import json
@@ -220,7 +220,7 @@ def counts_for_donut(series, order):
 @st.cache_data
 def load():
     students = pd.read_csv(SCORED)
-    allst = pd.read_csv(ROOT / "data" / "processed" / "clean.csv")
+    allst = pd.read_csv(RES / "overview_students.csv")  # committed; no raw data needed
     curves = pd.read_csv(RES / "at_k_curves_test.csv")
     return students, allst, curves
 
