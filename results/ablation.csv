@@ -1,8 +1,0 @@
-,roc_auc_all,roc_auc_passed_ge_50pct
-pass_rate_1 only,0.94,0.811
-3 semester-1 academic variables,0.946,0.837
-"3 academic + financial issue, scholarship",0.952,0.858
-7 variables (main),0.953,0.856
-7 variables + failed_units_1,0.953,0.858
-7 variables + units without evaluations,0.952,0.856
-7 variables + semester-1 units passed,0.953,0.858

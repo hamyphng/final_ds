@@ -1,20 +1,20 @@
 k,ranking,share_invited,precision_at_k,lift_at_k,poor_reached,failed_units_at_k
-20,Model: P,0.024,1.0,4.101,20,103.0
+20,Model: P,0.024,1.0,4.101,20,102.0
 20,B4 lowest pass rate,0.024,0.95,3.896,19,110.0
 20,B2 most failed units,0.024,0.95,3.896,19,127.0
 20,B3 financial issue first,0.024,0.9,3.691,18,110.0
 20,B1 random,0.024,0.1,0.41,2,26.0
-50,Model: P,0.059,1.0,4.101,50,268.0
+50,Model: P,0.059,1.0,4.101,50,265.0
 50,B4 lowest pass rate,0.059,0.98,4.019,49,278.0
 50,B2 most failed units,0.059,0.96,3.937,48,301.0
 50,B3 financial issue first,0.059,0.92,3.773,46,262.0
 50,B1 random,0.059,0.2,0.82,10,88.0
-100,Model: P,0.118,0.99,4.06,99,544.0
+100,Model: P,0.118,0.99,4.06,99,542.0
 100,B4 lowest pass rate,0.118,0.98,4.019,98,542.0
 100,B2 most failed units,0.118,0.93,3.814,93,550.0
 100,B3 financial issue first,0.118,0.72,2.953,72,438.0
 100,B1 random,0.118,0.21,0.861,21,176.0
-200,Model: P,0.236,0.795,3.261,159,925.0
+200,Model: P,0.236,0.79,3.24,158,919.0
 200,B4 lowest pass rate,0.236,0.785,3.22,157,925.0
 200,B2 most failed units,0.236,0.765,3.138,153,927.0
 200,B3 financial issue first,0.236,0.625,2.563,125,790.0

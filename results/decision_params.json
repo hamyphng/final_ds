@@ -1,9 +1,9 @@
 {
-  "threshold": 0.4615399822470426,
+  "threshold": 0.40768561487443683,
   "value_cut": 7,
   "default_k": 100,
   "recovery_share": 0.7,
   "pool_cut": 0.5,
   "pass_cut": 0.5,
-  "model": "Logistic Regression (7 variables)"
+  "model": "Logistic Regression (6 variables)"
 }

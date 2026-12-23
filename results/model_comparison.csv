@@ -1,7 +1,4 @@
 ,roc_auc_mean,roc_auc_std,pr_auc_mean,pr_auc_std
 Baseline: Dummy,0.5,0.0,0.244,0.0
 Baseline: lowest semester-1 pass rate,0.942,0.015,0.878,0.019
-"Logistic, 7 variables (main)",0.953,0.008,0.903,0.005
-"Logistic, all variables",0.956,0.009,0.909,0.009
-"Logistic, all variables without Debtor / Tuition",0.954,0.01,0.908,0.011
-"Logistic, admission information only",0.776,0.028,0.535,0.047
+"Logistic, 6 variables (main)",0.953,0.009,0.9,0.005

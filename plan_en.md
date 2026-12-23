@@ -10,7 +10,7 @@ Student Performance Prediction for Academic Support: Identifying Students at Ris
 **Why the problem is semi-structured:** the model only estimates who is at risk. The manager still has to choose the type of support, the number of sessions, and how to divide them between students who are already failing and students who show early signs of trouble.
 
 > Parts marked **[ADVANCED – optional]** are not needed for the basic version.
-> **Data** figures in this plan were counted on the real file (4,424 rows). **Model** figures marked *trial* come from trial runs on the training set (CV) and the validation set. The final numbers, including the single test-set run, are in `notebooks/student_support_dss.ipynb` and the README.
+> **Data** figures in this plan were counted on the real file (4,424 rows). **Model** figures marked *trial* come from trial runs (CV on train, validation) with an earlier 7-variable model that also used age; the final model has 6 variables. The final numbers, including the single test-set run, are in `notebooks/student_support_dss.ipynb` and the README.
 > **Scope:** this is a retrospective early-warning study on **historical data from one institution**. The model applies only to students **enrolled in at least one semester-2 unit**, and it has not been validated at other institutions.
 > This version replaces the dropout version on `main` (notebook, dashboard, README). The slides and script still have to be updated.
 
@@ -23,10 +23,10 @@ Student Performance Prediction for Academic Support: Identifying Students at Ris
 | Target | Dropout vs Graduate | `low_perf_2 = 1` if the student passes **less than 50%** of semester-2 units | Small |
 | Students | 3,630 (794 Enrolled removed) | **4,244** (Enrolled kept, 180 students with no semester-2 units removed) | Small |
 | Positive class | 39.1% | **24.4%** (1,034 students) | |
-| Features | All admission + financial + semester-1 columns | **7 variables** from those groups; full set for comparison | Small |
+| Features | All admission + financial + semester-1 columns | **6 variables** from those groups (no age), no full-set comparison | Small |
 | Semester-2 columns | Used in the "add semester 2" scenario | **Only used to build the target**, never as features | Drop that scenario |
 | Original `Target` column | The target | Never a feature, descriptive use only | Small |
-| Models | Dummy, LR, Decision Tree, Random Forest | **Logistic Regression only** (no tree or forest) | Less code |
+| Models | Dummy, LR, Decision Tree, Random Forest | **Logistic Regression only**, compared with the Dummy and the `pass_rate_1` rule | Less code |
 | CV and split | 5-fold, 60/20/20 | Keep the code, choose a new threshold | Re-run |
 | Baselines, top-K, matrix | B1/B2/B3, P × units | Same idea, new metrics | Medium |
 | Dashboard, slides, script | 4 pages, 15 slides | Same structure, new text, figures and numbers | Medium |
@@ -55,7 +55,7 @@ df["pass_rate_2"] = df[A2] / df[E2]
 df["low_perf_2"] = (df["pass_rate_2"] < PASS_CUT).astype(int)
 ```
 
-4. Rebuild the existing semester-1 columns: `pass_rate_1` (used in the model), `failed_units_1` (for baseline B2 and the ablation), `no_eval_1` (for segmentation).
+4. Rebuild the existing semester-1 columns: `pass_rate_1` (used in the model), `failed_units_1` (for baseline B2), `no_eval_1` (for segmentation).
 5. **Prevent leakage:** remove every `2nd sem` column, `pass_rate_2` and `Target` from the feature list, and add an `assert` that checks this.
 
 **Why 50%?** It is an **operational definition** chosen for this project, not a universal standard. The reason: failing more than half of the enrolled units is a clear difficulty that justifies a one-to-one session. Students at exactly 50% (135) are **not** counted as poor performers. Step 7 tests an 80% cut-off.
@@ -86,7 +86,7 @@ df["low_perf_2"] = (df["pass_rate_2"] < PASS_CUT).astype(int)
 
 ## 2. Feature engineering
 
-The main model uses only **7 variables**, all numeric or 0/1, so no one-hot encoding is needed:
+The main model uses only **6 variables**, all numeric or 0/1, so no one-hot encoding is needed:
 
 | Variable | Group |
 |---|---|
@@ -95,12 +95,9 @@ The main model uses only **7 variables**, all numeric or 0/1, so no one-hot enco
 | Semester-1 units enrolled | Semester 1 |
 | `financial_issue` (debtor, or tuition not up to date) | Financial |
 | `Scholarship holder` | Financial |
-| `Age at enrollment` | Admission |
 | `Admission grade` | Admission |
 
-`failed_units_1` and semester-1 units passed are left out because they largely repeat `pass_rate_1` and make the coefficients hard to read. Scale with `StandardScaler` inside the `Pipeline`. Gender, nationality, marital status and international status are not used.
-
-**Full version for comparison:** all admission, financial and semester-1 columns, with one-hot encoding and rare codes grouped (existing code).
+`failed_units_1` and semester-1 units passed are left out because they largely repeat `pass_rate_1` and make the coefficients hard to read. Scale with `StandardScaler` inside the `Pipeline`. Age, gender, nationality, marital status and international status are not used.
 
 ---
 
@@ -130,53 +127,28 @@ Two different cut points are used on purpose: the academic groups (and so the su
   - **Simple rule:** rank by lowest `pass_rate_1`, no model needed. This is the most important baseline.
   - For top-K selection, compare with B1 to B4 in Step 5.
 
-**Trial results (CV on the training set)**
+**Final results (5-fold CV on the training set)**
 
 | | ROC-AUC | PR-AUC |
 |---|---|---|
 | Baseline: Dummy | 0.500 | 0.244 |
-| Baseline: "lowest semester-1 pass rate" rule | 0.942 | 0.877 |
-| **Logistic, 7 variables (main)** | **0.953** | **0.899** |
-| Logistic, all variables | 0.955 | 0.908 |
-| Logistic, all variables without `Debtor` and `Tuition fees up to date` | 0.953 | 0.904 |
-| Logistic, admission information only (including scholarship) | 0.774 | 0.518 |
+| Baseline: "lowest semester-1 pass rate" rule | 0.942 | 0.878 |
+| **Logistic, 6 variables (main)** | **0.953** | **0.900** |
 
-**Ablation: are 7 variables enough?** (CV repeated 10 times)
+The model beats the simple rule by only a small margin. Say so openly and show where the model helps (Step 5). Only these three are compared: the full-variable model, the version without `Debtor` / `Tuition fees up to date`, the admission-only model and the ablation of variable sets were dropped from the final scope.
 
-| Variables | ROC-AUC, all students | ROC-AUC, students who passed ≥ 50% of semester-1 units |
-|---|---|---|
-| `pass_rate_1` only | 0.940 | 0.811 |
-| 3 semester-1 academic variables | 0.946 | 0.837 |
-| 3 academic variables + financial issue, scholarship | 0.953 | 0.858 |
-| **7 variables (main)** | **0.953** | **0.856** |
-| 7 variables + `failed_units_1` | 0.953 | 0.858 |
-| 7 variables + units without evaluations | 0.952 | 0.856 |
-| 7 variables + semester-1 units passed | 0.953 | 0.858 |
-
-The "`pass_rate_1` only" row ranks students the same way as the simple rule. The small difference (0.940 vs 0.942) comes from how the folds are pooled.
-
-This table answers the question: **does information beyond semester-1 results improve prediction?** Yes, but only a little. The 7-variable set beats the 3 academic variables by 0.006 (95% CI: 0.002 to 0.010), and by 0.020 among students who passed at least 50% of semester-1 units (0.005 to 0.037). Most of the gain comes from financial issue and scholarship.
-
-Three takeaways:
-- The 7-variable model is only 0.002 below the full model, so choose the 7-variable model.
-- Dropping the tree models costs almost nothing: Random Forest reached 0.956 in a trial run.
-- The model beats the simple rule by only a small margin. Say so openly and show where the model helps (Step 5).
-
-**Interpretation:** trial coefficients (standardised variables). A negative sign means lower risk.
+**Interpretation:** final coefficients (standardised variables). A negative sign means lower risk.
 
 | Variable | Coefficient |
 |---|---|
-| `pass_rate_1` | −1.91 |
-| Semester-1 average grade | −0.50 |
-| Scholarship holder | −0.39 |
-| Semester-1 units enrolled | −0.36 |
-| Financial issue | +0.34 |
-| Age at enrollment | +0.20 |
-| Admission grade | −0.16 |
+| `pass_rate_1` | −1.93 |
+| Semester-1 average grade | −0.51 |
+| Scholarship holder | −0.42 |
+| Financial issue | +0.36 |
+| Semester-1 units enrolled | −0.32 |
+| Admission grade | −0.15 |
 
 In the report, convert these to odds ratios, `exp(coefficient)`. For example, a one-standard-deviation increase in `pass_rate_1` multiplies the odds of poor performance by about 0.15. These are associations, not causal effects.
-
-**[OPTIONAL] Linear Regression** predicting `pass_rate_2` directly from the same 7 variables. Trial run: R² 0.74, mean absolute error (MAE) 0.12, or about 12 percentage points. Used for ranking, it reaches a ROC-AUC of 0.951, close to logistic. Logistic is still the better main model because it gives probabilities directly for the decision step, while about 6% of the linear predictions fall outside the 0 to 1 range.
 
 ---
 
@@ -184,11 +156,11 @@ In the report, convert these to odds ratios, `exp(coefficient)`. For example, a 
 
 **Model metrics:** ROC-AUC, PR-AUC, recall, precision, specificity, F1, confusion matrix, number of students flagged.
 
-**Threshold:** the highest value that still reaches recall ≥ 80% on validation. Lock it, then run the test set **once**. The 80% figure is an **operational requirement we set ourselves**: we accept missing about 1 in 5 poor performers. Trial run: threshold about 0.46, 186 of 849 students flagged, recall 80%, precision 89%, specificity 97%, F1 0.84.
+**Threshold:** the highest value that still reaches recall ≥ 80% on validation. Lock it, then run the test set **once**. The 80% figure is an **operational requirement we set ourselves**: we accept missing about 1 in 5 poor performers. Final: threshold 0.41, 192 of 849 validation students flagged, recall 80%, precision 87%, specificity 96%, F1 0.83. On the test set (run once) recall is 73%: report it as is, do not re-tune.
 
 **Calibration (required)**, because the probabilities feed directly into the decision:
 - Plot a calibration curve and compute the Brier score.
-- Trial run: Brier score **0.060** on validation, against 0.184 when predicting the overall rate for everyone. In CV on the training set, the probabilities match actual outcomes fairly well and are only somewhat low between 0.6 and 0.8 (predicted 69%, actual 80%). No extra calibration step is needed.
+- Final: Brier score **0.061** on validation, against 0.184 when predicting the overall rate for everyone; the calibration curve stays close to the diagonal. No extra calibration step is needed.
 
 **Decision metrics**
 - **Precision@K**, **Lift@K**, and **Failed units@K** (total semester-2 units actually failed by the students in the top K).
@@ -216,7 +188,7 @@ Across all students, the model and the simple rule are **almost equal**. This is
 | 102 (5%) | 47% | 42% | 35% |
 | 240 (12%) | 35% | 32% | 29% |
 
-The base rate in this group is 8%. ROC-AUC is 0.856, against 0.818 for B4. State this plainly in the report: the model beats the best rule by **a small margin**, mainly in this group and when K is large enough. Its other benefit is that it gives a probability and reasons for each student.
+The base rate in this group is 8%. ROC-AUC is 0.856 against 0.818 for B4 (trial, CV); on the test set the final model reaches 0.831 against 0.757. State this plainly in the report: the model beats the best rule by **a small margin**, mainly in this group and when K is large enough. Its other benefit is that it gives a probability and reasons for each student.
 
 ---
 
@@ -254,15 +226,14 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 
 ## 7. Scenarios
 
-1. **Prediction time:** at admission vs the end of semester 1. The old "add semester 2" scenario must be dropped.
-2. **Change K:** 50 / 100 / 200, always with the percentage of students.
-3. **Recovery/prevention split:** 100/0, 70/30, 50/50.
-4. **Poor-performance cut-off:** 50% vs 80%. This checks whether the conclusions depend on the cut-off:
+1. **Change K:** 50 / 100 / 200, always with the percentage of students.
+2. **Recovery/prevention split:** 100/0, 70/30, 50/50.
+3. **Poor-performance cut-off:** 50% vs 80%. This checks whether the conclusions depend on the cut-off:
 
-| Cut-off | Poor-performance rate | Logistic, 7 variables, ROC-AUC (trial) | `pass_rate_1` rule |
+| Cut-off | Poor-performance rate | Logistic, 6 variables, CV ROC-AUC | `pass_rate_1` rule |
 |---|---|---|---|
 | Below 50% (main) | 24% | 0.953 | 0.942 |
-| Below 80% | 39% | 0.911 (full model: 0.921) | 0.886 |
+| Below 80% | 39% | 0.912 | 0.894 |
 
 **[ADVANCED – optional]** fairness check by gender and age; bootstrap confidence intervals for Precision@K.
 
@@ -277,7 +248,7 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 | 1. Overview | Replace the dropout rate with the poor semester-2 performance rate; 6 new groups |
 | 2. Support list | Add a slider for the recovery/prevention split; replace the 0-unit list with "prevention pool: next in line" |
 | 3. Student profile | Replace P(dropout) with P(poor semester-2 performance). The top 3 reasons for **each student** = coefficient × that student's standardised value (as section 6.3 of the existing notebook already does), now taken from the prediction model itself |
-| 4. Model performance | New tables, results for both groups, calibration curve, no semester-2 scenario. Add a note: the probability is a statistical estimate, not a judgement of a student's ability |
+| 4. Model performance | Model vs the two baselines, results for both groups, calibration curve, odds ratios, no prediction-time scenario. Add a note: the probability is a statistical estimate, not a judgement of a student's ability |
 
 **Slides (keep the 15 slides in the same order)**
 
@@ -287,8 +258,8 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 | 2–3 Data | 4,244 students, new target, why 180 students were removed |
 | 4–5 EDA | Redraw the figures; slide 5 uses the key chart from Step 1 |
 | 6 Segmentation | New 6-group table |
-| 7 Models | Replace the 4-model table with Dummy, simple rule, 7-variable logistic, full logistic |
-| 8 Interpretation | Odds-ratio table for the 7 variables, replacing the Random Forest importance chart |
+| 7 Models | Replace the 4-model table with Dummy, simple rule, 6-variable logistic |
+| 8 Interpretation | Odds-ratio table for the 6 variables, replacing the Random Forest importance chart |
 | 9–10 Test, Precision@K | New numbers, calibration, both groups, comparison with B4 |
 | 11 Decision | Add the two-pool split |
 | 12 Scenarios | Remove the semester-2 scenario, add the 80% cut-off |
@@ -299,7 +270,7 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 ## Order of work
 
 1. ~~Change the target and column lists in the notebook, add the leakage `assert`.~~ Done (on `main`).
-2. ~~Re-run Steps 1 to 5, lock the 7-variable logistic model and the threshold, run the test set once.~~ Done.
+2. ~~Re-run Steps 1 to 5, lock the 6-variable logistic model and the threshold, run the test set once.~~ Done.
 3. ~~Update Steps 6 and 7 (two-pool split, 80% cut-off).~~ Done.
 4. ~~Update the dashboard and README.~~ Done.
 5. Update the slides and script **only after the numbers are final**.
@@ -314,7 +285,7 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 | "Does taking no assessments count as poor performance?" | 221 students took no assessments in semester 2 (21% of the poor-performance group) and may already have left. Keep them in the target and say so clearly. |
 | "Isn't semester 1 enough to know?" | Yes for students who already failed heavily. The model is more useful for students who passed at least 50% of semester-1 units. |
 | Leakage from semester 2 | All semester-2 columns and `Target` are banned as features, with an `assert`. |
-| Unclear when `Debtor` and `Tuition fees up to date` were recorded | Run a version without these 2 columns. In a trial with the full model, ROC-AUC fell by only 0.002. |
+| Unclear when `Debtor` and `Tuition fees up to date` were recorded | They enter the model only through `financial_issue`. A trial with the full model lost only 0.002 ROC-AUC without them; the final version does not repeat this check, so list it as a limitation. |
 | "Why not a more complex model?" | Random Forest was tried: 0.956 vs 0.953. The gap is smaller than the variation between folds (about 0.01), and logistic can explain each student's score. |
 | "Is K = 100 realistic?" | The data covers 11 intake years, about 400 students per year, so K = 100 is about 25% of one intake. Always report K with its percentage. |
 | Data from one institution only | Do not generalise to other institutions; list it as a limitation. |
@@ -328,7 +299,7 @@ Reason: with a single ranking, the top 100 would be almost entirely students who
 - [x] No semester-2 column or `Target` among the features
 - [x] All baselines included: Dummy, `pass_rate_1` rule, and B1/B2/B3/B4 for top-K
 - [x] Calibration curve and Brier score included
-- [x] Ablation table and poor-performance composition table included
+- [x] Poor-performance composition table included (ablation dropped from the final scope)
 - [x] K always reported with its percentage
 - [x] Scope stated: enrolled in semester-2 units, one institution, historical data
 - [x] Results reported for all students and for those who passed at least 50% of semester-1 units

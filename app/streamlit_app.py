@@ -478,20 +478,23 @@ with main:
             sub = read_result("subgroup_test.csv", index_col=0)
             if sub is not None:
                 st.dataframe(sub.style.format("{:.3f}"), width="stretch")
-            status_list("Model comparison (5-fold CV on train, ROC-AUC)", [
+            status_list("Model vs baselines (5-fold CV on train, ROC-AUC)", [
                 (n, f"{r['roc_auc_mean']:.3f} ± {r['roc_auc_std']:.3f}", GREEN if "(main)" in n else MUTED)
                 for n, r in pd.read_csv(RES / "model_comparison.csv", index_col=0).iterrows()])
-        with c4, st.container(key="card_timing"):
-            card_header("Prediction time", "CV ROC-AUC at admission vs at the end of semester 1")
-            timing = pd.read_csv(RES / "scenario_warning_time.csv", index_col=0).reset_index(names="time")
-            stats([(f"{v:.3f}", t.replace(" (main)", "")) for t, v in zip(timing["time"], timing["roc_auc_mean"])])
-            pts = alt.Chart(timing).encode(x=alt.X("time:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
-                                           y=alt.Y("roc_auc_mean:Q", title="CV ROC-AUC", scale=alt.Scale(domain=[0.5, 1])))
-            chart = (pts.mark_line(color=GREEN, strokeWidth=2.5)
-                     + pts.mark_circle(color=GREEN, size=110).encode(
-                         tooltip=["time", alt.Tooltip("roc_auc_mean:Q", format=".3f"), alt.Tooltip("roc_auc_std:Q", format=".3f")])
-                     + pts.mark_errorbar(color=GREEN_DARK).encode(y=alt.Y("lo:Q", title="CV ROC-AUC"), y2="hi:Q").transform_calculate(
-                         lo="datum.roc_auc_mean - datum.roc_auc_std", hi="datum.roc_auc_mean + datum.roc_auc_std"))
-            st.altair_chart(style(chart, height=320), theme=None, width="stretch")
+        with c4, st.container(key="card_coef"):
+            card_header("What drives the risk", "Odds ratio per one-sd increase (scaled inputs); above 1 raises the risk")
+            coef = read_result("coefficients.csv", index_col=0)
+            if coef is not None:
+                coef = coef.reset_index(names="variable")
+                coef["effect"] = np.where(coef["odds_ratio"] > 1, "raises risk", "lowers risk")
+                bars = alt.Chart(coef).mark_bar(cornerRadiusEnd=4, height=18).encode(
+                    x=alt.X("odds_ratio:Q", title="odds ratio", scale=alt.Scale(type="log", domain=[0.1, 2])),
+                    x2=alt.datum(1),
+                    y=alt.Y("variable:N", sort=alt.EncodingSortField("coefficient", order="ascending"), title=None),
+                    color=alt.Color("effect:N", scale=alt.Scale(domain=["lowers risk", "raises risk"], range=[GREEN, RED])),
+                    tooltip=["variable", alt.Tooltip("coefficient:Q", format=".2f"), alt.Tooltip("odds_ratio:Q", format=".2f")])
+                one = alt.Chart(pd.DataFrame({"x": [1]})).mark_rule(color=MUTED).encode(x="x:Q")
+                st.altair_chart(style(bars + one, height=320), theme=None, width="stretch")
+                st.caption("Associations from historical data, not causal effects.")
         st.caption("The probability is a statistical estimate from historical data at one institution, "
                    "not a judgement of a student's ability.")

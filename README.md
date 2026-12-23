@@ -13,10 +13,10 @@ Full plan: [plan_en.md](plan_en.md).
 | Data | UCI *Predict Students' Dropout and Academic Success* (id 697), CC BY 4.0, one CSV |
 | Size | 4,424 students; **4,244** after removing 180 with no semester-2 units (Enrolled kept) |
 | Target | `low_perf_2 = 1` if the student passes **< 50%** of semester-2 units enrolled: 1,034 students (24.4%) |
-| Prediction time | End of semester 1 (scenario: at admission) |
+| Prediction time | End of semester 1 |
 | Split | Stratified 60/20/20 (2,546 / 849 / 849), test run once |
-| Model | Logistic Regression, 7 variables (`pass_rate_1`, semester-1 grade and units enrolled, financial issue, scholarship, age, admission grade) |
-| Baselines | Dummy; lowest semester-1 pass rate (B4); most failed semester-1 units (B2); financial issue first (B3); random (B1) |
+| Model | Logistic Regression, 6 variables (`pass_rate_1`, semester-1 grade and units enrolled, financial issue, scholarship, admission grade) |
+| Baselines | Model comparison: Dummy and the rule "lowest semester-1 pass rate". Top-K: B1 random, B2 most failed semester-1 units, B3 financial issue first, B4 lowest semester-1 pass rate |
 | Decision metrics | Precision@K, Lift@K, Failed units@K, always with K as a share of students |
 
 ## Repository structure
@@ -53,10 +53,9 @@ Test-set numbers come from the held-out 849 students (run once); CV numbers are 
 
 | | |
 |---|---|
-| CV ROC-AUC / PR-AUC | Logistic, 7 variables **0.953 / 0.903** · all variables 0.956 / 0.909 · rule "lowest semester-1 pass rate" 0.942 / 0.878 · admission only 0.776 |
-| Without `Debtor` / `Tuition fees up to date` | all variables 0.954 (−0.002) |
+| CV ROC-AUC / PR-AUC | Logistic, 6 variables **0.953 / 0.900** · rule "lowest semester-1 pass rate" 0.942 / 0.878 · Dummy 0.500 / 0.244 |
 | Test ROC-AUC / PR-AUC / Brier | 0.939 / 0.882 / 0.073 |
-| Threshold (recall ≥ 80% on validation) | 0.46 → test recall **73%** (151 of 207), precision 85%, specificity 96% |
+| Threshold (recall ≥ 80% on validation) | 0.41 → test recall **73%** (152 of 207), precision 84%, specificity 95% |
 | Harder group (passed ≥ 50% of semester-1 units, test) | ROC-AUC model **0.831** vs rule 0.757 |
 | Cut-off 80% instead of 50% (CV) | Logistic 0.912 vs rule 0.894 |
 
@@ -64,8 +63,8 @@ Test-set numbers come from the held-out 849 students (run once); CV numbers are 
 
 | List | Precision | Poor performers reached | Failed units | From the prevention pool (poor) |
 |---|---|---|---|---|
-| P × units, pools 70/30 (the decision) | 81% | 81 | 504 | 30 (12) |
-| P × units, single ranking | 98% | 98 | 565 | 1 (0) |
+| P × units, pools 70/30 (the decision) | 81% | 81 | 512 | 30 (12) |
+| P × units, single ranking | 96% | 96 | 554 | 0 (0) |
 | B4 lowest semester-1 pass rate | 98% | 98 | 542 | 0 (0) |
 | B2 most failed units | 93% | 93 | 550 | 3 (0) |
 | B3 financial issue first | 72% | 72 | 438 | 39 (16) |
@@ -74,7 +73,7 @@ Test-set numbers come from the held-out 849 students (run once); CV numbers are 
 Key findings:
 - Semester-1 results carry almost all the signal: 98% of students who passed no semester-1 unit were poor in semester 2, against 4% of those who passed 80% or more.
 - Across all students the model is only slightly better than the rule "lowest semester-1 pass rate first". It helps most among students who passed ≥ 50% of semester-1 units, where it also gives a probability and reasons for each student.
-- A single ranking fills K almost entirely with students who already failed heavily. Reserving 30% of K for the prevention pool reaches 12 poor performers the rules miss, at the cost of overall precision (98% → 81%). The split is a slider on the dashboard.
+- A single ranking fills K almost entirely with students who already failed heavily. Reserving 30% of K for the prevention pool reaches 12 poor performers the rules miss, at the cost of overall precision (96% → 81%). The split is a slider on the dashboard.
 - Recall on the test set (73%) is below the 80% reached on validation; expect to miss about 1 in 4 poor performers at the locked threshold.
 - 85% of poor performers eventually dropped out, but 35% of dropouts were not poor in semester 2: the target overlaps with dropout but is not the same.
 
@@ -85,10 +84,10 @@ Key findings:
 - 221 poor performers took no semester-2 assessments and may already have left; they stay in the target.
 - Semester-1 units enrolled stand in for semester-2 workload (82% enrolled in the same number of units; r = 0.92).
 - K (advisors × sessions per advisor) and the recovery/prevention split are assumptions and sliders on the dashboard.
-- It is not known when `Debtor` and `Tuition fees up to date` were recorded; a version without them is reported for comparison.
+- It is not known when `Debtor` and `Tuition fees up to date` were recorded; they enter the model through `financial_issue`, and a version without them is not tested.
 - No year of enrolment, so the split is random, not by time. Data from one institution only.
 - No record of advising sessions: we measure whether the list **targets the right students**, not whether support improves their results.
-- Gender, nationality, international status and marital status are not model features.
+- Age, gender, nationality, international status and marital status are not model features.
 
 ## Reference
 

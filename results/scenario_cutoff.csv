@@ -1,3 +1,3 @@
-,poor_rate,logistic_7_roc_auc,logistic_full_roc_auc,pass_rate_1_rule_roc_auc
-below 50% (main),0.244,0.953,0.956,0.942
-below 80%,0.394,0.912,0.921,0.894
+,poor_rate,logistic_6_roc_auc,pass_rate_1_rule_roc_auc
+below 50% (main),0.244,0.953,0.942
+below 80%,0.394,0.912,0.894
