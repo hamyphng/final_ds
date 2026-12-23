@@ -10,7 +10,7 @@ Student Performance Prediction for Academic Support: Identifying Students at Ris
 **Why the problem is semi-structured:** the model only estimates who is at risk. The manager still has to choose the type of support, the number of sessions, and how to divide them between students who are already failing and students who show early signs of trouble.
 
 > Parts marked **[ADVANCED – optional]** are not needed for the basic version.
-> **Data** figures in this plan were counted on the real file (4,424 rows). **Model** figures marked *trial* come from trial runs on the training set (CV) and the validation set. The final numbers, including the single test-set run, are in `notebooks/dropout_dss.ipynb` and the README.
+> **Data** figures in this plan were counted on the real file (4,424 rows). **Model** figures marked *trial* come from trial runs on the training set (CV) and the validation set. The final numbers, including the single test-set run, are in `notebooks/student_support_dss.ipynb` and the README.
 > **Scope:** this is a retrospective early-warning study on **historical data from one institution**. The model applies only to students **enrolled in at least one semester-2 unit**, and it has not been validated at other institutions.
 > This version replaces the dropout version on `main` (notebook, dashboard, README). The slides and script still have to be updated.
 

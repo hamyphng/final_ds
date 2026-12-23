@@ -24,7 +24,7 @@ Full plan: [plan_en.md](plan_en.md).
 ```
 data/raw/          data.csv from UCI (not committed)
 data/processed/    clean.csv (not committed)
-notebooks/         dropout_dss.ipynb (all steps and all functions, one section per step)
+notebooks/         student_support_dss.ipynb (all steps and all functions, one section per step)
 models/ results/ figures/
 app/               Streamlit dashboard
 ```
@@ -43,7 +43,7 @@ Put `data.csv` from the UCI zip into `data/raw/`.
 ## Run
 
 ```powershell
-jupyter lab                         # run notebooks/dropout_dss.ipynb top to bottom, kernel "Python (dropout-dss)"
+jupyter lab                         # run notebooks/student_support_dss.ipynb top to bottom, kernel "Python (dropout-dss)"
 streamlit run app/streamlit_app.py  # dashboard (after running the notebook)
 ```
 

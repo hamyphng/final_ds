@@ -2,7 +2,7 @@
 
 Reads saved results only; never retrains.
 Run:  streamlit run app/streamlit_app.py
-Needs notebooks/dropout_dss.ipynb to have run (it writes results/ and data/processed/clean.csv).
+Needs notebooks/student_support_dss.ipynb to have run (it writes results/ and data/processed/clean.csv).
 Visual style: green rail + dark-green KPI tiles + white cards (theme colours in .streamlit/config.toml).
 """
 import json
@@ -26,7 +26,7 @@ INVITED = "1-1 support"
 
 
 # The rules the dashboard re-applies live (K, split and filters). Same logic as Sections 3 and 6
-# of notebooks/dropout_dss.ipynb; an app cannot import a notebook, so they are repeated here.
+# of notebooks/student_support_dss.ipynb; an app cannot import a notebook, so they are repeated here.
 def academic_group(df):
     """Good (pass_rate_1 >= 0.8), Medium (0.4-0.8), Weak (< 0.4 or no exam taken)."""
     weak = (df["pass_rate_1"] < 0.4) | (df["no_eval_1"] == 1)
@@ -234,7 +234,7 @@ def read_result(name, **kw):
 # ---------------------------------------------------------------- layout
 html(CSS)
 if not (SCORED.exists() and PARAMS.exists()):
-    st.warning("Results not found. Run notebooks/dropout_dss.ipynb from top to bottom first.")
+    st.warning("Results not found. Run notebooks/student_support_dss.ipynb from top to bottom first.")
     st.stop()
 
 students, allst, curves = load()
