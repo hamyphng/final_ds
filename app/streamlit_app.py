@@ -1,7 +1,8 @@
-"""DSS dashboard (Step 8). Reads saved results only; never retrains.
+"""DSS dashboard (Step 8): who to invite to 1-1 academic support, based on P(poor semester-2 performance).
 
+Reads saved results only; never retrains.
 Run:  streamlit run app/streamlit_app.py
-Needs notebooks/dropout_dss.ipynb to have run (it writes results/, figures/ and data/processed/clean.csv).
+Needs notebooks/dropout_dss.ipynb to have run (it writes results/ and data/processed/clean.csv).
 Visual style: green rail + dark-green KPI tiles + white cards (theme colours in .streamlit/config.toml).
 """
 import json
@@ -17,12 +18,14 @@ st.set_page_config(page_title="Student advising prioritisation", layout="wide", 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 SCORED, PARAMS = RES / "scored_students_test.csv", RES / "decision_params.json"
-UNITS, TARGET = "Curricular units 1st sem (enrolled)", "dropout"
+UNITS, TARGET, P = "Curricular units 1st sem (enrolled)", "low_perf_2", "p_poor"
 SEM1_COLS = [f"Curricular units 1st sem ({c})"
              for c in ("credited", "enrolled", "evaluations", "approved", "grade", "without evaluations")]
+POOL_CUT = 0.5  # semester-1 pass rate below this -> recovery pool (same as the notebook)
+INVITED = "1-1 support"
 
 
-# The two rules the dashboard re-applies live (K slider, filters). Same logic as Sections 3 and 6
+# The rules the dashboard re-applies live (K, split and filters). Same logic as Sections 3 and 6
 # of notebooks/dropout_dss.ipynb; an app cannot import a notebook, so they are repeated here.
 def academic_group(df):
     """Good (pass_rate_1 >= 0.8), Medium (0.4-0.8), Weak (< 0.4 or no exam taken)."""
@@ -30,16 +33,30 @@ def academic_group(df):
     return pd.Series(np.select([weak, df["pass_rate_1"] >= 0.8], ["Weak", "Good"], "Medium"), index=df.index)
 
 
-def assign_actions(students, k, threshold, value_cut, rank_by="priority"):
-    """Rank by P x max(units, 1) or by P, invite the top-K, give everyone else a matrix action."""
+def assign_actions(students, k, threshold, value_cut, recovery_share=0.7, rank_by="priority"):
+    """Rank by P x units or by P, invite K students, give everyone else a matrix action.
+
+    recovery_share: share of K for the recovery pool (pass_rate_1 < POOL_CUT); None = one single ranking.
+    """
     out = students.copy()
-    out["priority"] = out["p_dropout"] * out[UNITS].astype(float).clip(lower=1)
-    sort_col = "priority" if rank_by == "priority" else "p_dropout"
+    out["priority"] = out[P] * out[UNITS].astype(float)
+    out["pool"] = np.where(out["pass_rate_1"] < POOL_CUT, "Recovery", "Prevention")
+    sort_col = "priority" if rank_by == "priority" else P
     out = out.sort_values(sort_col, ascending=False, kind="mergesort").reset_index(drop=True)
     out["rank"] = np.arange(1, len(out) + 1)
-    high_risk, high_value = out["p_dropout"] >= threshold, out[UNITS] >= value_cut
-    out["action"] = np.select([out["rank"] <= k, high_risk & high_value, high_risk, high_value],
-                              ["1-1 advising", "Waitlist for 1-1", "Group support", "Reminder / workshop"],
+    out["pool_rank"] = out.groupby("pool").cumcount() + 1
+    k = min(k, len(out))
+    if recovery_share is None:
+        invited = out["rank"] <= k
+    else:
+        n_pool = out["pool"].value_counts()
+        n_prev = min(k - min(round(k * recovery_share), n_pool.get("Recovery", 0)), n_pool.get("Prevention", 0))
+        n_rec = k - n_prev
+        invited = (((out["pool"] == "Recovery") & (out["pool_rank"] <= n_rec))
+                   | ((out["pool"] == "Prevention") & (out["pool_rank"] <= n_prev)))
+    high_risk, high_value = out[P] >= threshold, out[UNITS] >= value_cut
+    out["action"] = np.select([invited, high_risk & high_value, high_risk, high_value],
+                              [INVITED, "Waitlist for 1-1", "Group support", "Reminder / workshop"],
                               default="No action")
     return out  # support_type does not depend on K and is already in the saved file
 
@@ -126,7 +143,7 @@ GRAD_CAP = ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke=
 
 PAGES = {
     "overview": (":material/space_dashboard:", "Overview"),
-    "advising": (":material/checklist:", "Advising list"),
+    "advising": (":material/checklist:", "Support list"),
     "profile": (":material/person_search:", "Student profile"),
     "performance": (":material/monitoring:", "Model performance"),
 }
@@ -208,6 +225,12 @@ def load():
     return students, allst, curves
 
 
+def read_result(name, **kw):
+    """A saved results/ table, or None if the notebook has not written it."""
+    path = RES / name
+    return pd.read_csv(path, **kw) if path.exists() else None
+
+
 # ---------------------------------------------------------------- layout
 html(CSS)
 if not (SCORED.exists() and PARAMS.exists()):
@@ -236,9 +259,10 @@ with rail:
 with main:
     left, right = st.columns([3, 1])
     with left:
-        html('<div class="hello"><h1>Hello, Advising Office! 👋</h1><p>What are you looking for today?</p></div>')
+        html('<div class="hello"><h1>Hello, Advising Office! 👋</h1>'
+             '<p>Who should get one-to-one academic support in semester 2?</p></div>')
     with right:
-        html(f'<span class="status-pill"><span class="dot"></span>Model: {final["model"].replace("_", " ").title()} · '
+        html(f'<span class="status-pill"><span class="dot"></span>Model: {final["model"]} · '
              f'test ROC-AUC {final["roc_auc"]:.3f}</span>')
     page = st.session_state.page
 
@@ -248,12 +272,13 @@ with main:
         schol = allst[allst["Scholarship holder"] == 1]
         overall = allst[TARGET].mean()
         kpi_row([
-            kpi("Students", f"{len(allst):,}", "", "Graduate + Dropout", "dataset"),
-            kpi("Dropout rate", f"{overall * 100:.1f}", "%", f"{int(allst[TARGET].sum()):,} dropped out", "high", alert=True),
-            kpi("Tuition overdue", f"{len(tuition_bad):,}", "students", f"{pct(tuition_bad[TARGET].mean())} drop out",
+            kpi("Students", f"{len(allst):,}", "", "enrolled in ≥ 1 semester-2 unit", "dataset"),
+            kpi("Poor in semester 2", f"{overall * 100:.1f}", "%",
+                f"{int(allst[TARGET].sum()):,} passed < 50% of their units", "target", alert=True),
+            kpi("Tuition overdue", f"{len(tuition_bad):,}", "students", f"{pct(tuition_bad[TARGET].mean())} poor in sem. 2",
                 "critical", f"+{(tuition_bad[TARGET].mean() - overall) * 100:.0f} pts vs avg", up=True, good=False,
                 alert=True),
-            kpi("Scholarship holders", f"{len(schol):,}", "students", f"{pct(schol[TARGET].mean())} drop out",
+            kpi("Scholarship holders", f"{len(schol):,}", "students", f"{pct(schol[TARGET].mean())} poor in sem. 2",
                 "protective", f"{(schol[TARGET].mean() - overall) * 100:.0f} pts vs avg", up=False, good=True),
         ])
         st.write("")
@@ -267,9 +292,10 @@ with main:
             st.altair_chart(donut(counts_for_donut(seg["group"], order), "cat", "n", "students", order),
                             theme=None, width="stretch")
             rates = seg.groupby("group")[TARGET].mean()
-            status_list("Dropout rate by group", [(g, pct(rates[g]), RED if rates[g] > 0.5 else GREEN) for g in order])
+            status_list("Poor semester-2 rate by group",
+                        [(g, pct(rates[g]), RED if rates[g] > 0.5 else GREEN) for g in order])
         with c2, st.container(key="card_courses"):
-            card_header("Dropout rate by course", "Courses with at least 50 students; dashed line = overall rate")
+            card_header("Poor semester-2 rate by course", "Courses with at least 50 students; dashed line = overall rate")
             by_course = (allst.groupby("Course")[TARGET].agg(students="size", rate="mean").reset_index()
                          .query("students >= 50"))
             by_course["Course"] = by_course["Course"].astype(str)
@@ -277,83 +303,93 @@ with main:
             stats([(pct(overall), "Overall"), (pct(hi["rate"]), f"Highest (course {hi['Course']})"),
                    (pct(lo["rate"]), f"Lowest (course {lo['Course']})")])
             bars = alt.Chart(by_course).mark_bar(color=GREEN, cornerRadiusEnd=4, height=14).encode(
-                x=alt.X("rate:Q", title="dropout rate", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
+                x=alt.X("rate:Q", title="poor semester-2 rate", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
                 y=alt.Y("Course:N", sort="-x", title=None),
                 tooltip=["Course", alt.Tooltip("students:Q", format=","), alt.Tooltip("rate:Q", format=".1%")])
             rule = alt.Chart(pd.DataFrame({"r": [overall]})).mark_rule(color=RED, strokeDash=[4, 4]).encode(x="r:Q")
             st.altair_chart(style(bars + rule, height=470), theme=None, width="stretch")
 
-    # ------------------------------------------------------------ 2. Advising list
+    # ------------------------------------------------------------ 2. Support list
     elif page == "advising":
         with st.form("filters", border=False):
-            f = st.columns([1.3, 1, 1.6, 1, 1, 0.8], vertical_alignment="bottom")
-            k = f[0].slider("Advising sessions (K)", 10, 300, int(params["default_k"]), step=10)
-            rank_by = f[1].selectbox("Rank by", ["priority", "p"],
-                                     format_func={"priority": "P × units", "p": "P only"}.get)
-            courses = f[2].multiselect("Course", sorted(students["Course"].astype(str).unique()), placeholder="All courses")
-            threshold = f[3].number_input("Risk threshold", 0.0, 1.0, float(params["threshold"]), step=0.01, format="%.2f")
-            value_cut = f[4].number_input("High-value cut (units)", 0, 30, int(params["value_cut"]))
-            f[5].form_submit_button("Apply Filter", icon=":material/filter_alt:", width="stretch")
+            f = st.columns([1.2, 1.2, 0.9, 1.4, 0.9, 0.9, 0.8], vertical_alignment="bottom")
+            k = f[0].slider("Support sessions (K)", 10, 300, int(params["default_k"]), step=10)
+            share = f[1].slider("Recovery share of K (%)", 0, 100, int(round(params["recovery_share"] * 100)), step=10,
+                                help="Recovery: passed < 50% of semester-1 units. Prevention: the rest. "
+                                     "Pick 'Single ranking' to ignore the pools.")
+            rank_by = f[2].selectbox("Rank by", ["priority", "p", "single"],
+                                     format_func={"priority": "P × units", "p": "P only",
+                                                  "single": "Single ranking (P × units)"}.get)
+            courses = f[3].multiselect("Course", sorted(students["Course"].astype(str).unique()), placeholder="All courses")
+            threshold = f[4].number_input("Risk threshold", 0.0, 1.0, float(params["threshold"]), step=0.01, format="%.2f")
+            value_cut = f[5].number_input("High-workload cut (units)", 0, 30, int(params["value_cut"]))
+            f[6].form_submit_button("Apply Filter", icon=":material/filter_alt:", width="stretch")
 
         pool = students[students["Course"].astype(str).isin(courses)] if courses else students
-        ranked = assign_actions(pool, k=k, threshold=threshold, value_cut=value_cut, rank_by=rank_by)
-        top = ranked[ranked["action"] == "1-1 advising"]
+        ranked = assign_actions(pool, k=k, threshold=threshold, value_cut=value_cut,
+                                recovery_share=None if rank_by == "single" else share / 100,
+                                rank_by="p" if rank_by == "p" else "priority")
+        top = ranked[ranked["action"] == INVITED]
+        prev = top[top["pool"] == "Prevention"]
         prec = top[TARGET].mean() if len(top) else 0.0
         kpi_row([
-            kpi("Invited", f"{len(top):,}", f"of {len(ranked):,}", "1-1 advising sessions", "K"),
-            kpi("Dropouts reached", f"{int(top[TARGET].sum())}", "students", "back-test on the test set", "precision",
-                f"{pct(prec)} precision"),
-            kpi("Units reached", f"{int(top.loc[top[TARGET] == 1, UNITS].sum()):,}", "units",
-                "semester-1 units of dropouts reached", "value"),
-            kpi("Lift", f"{prec / pool[TARGET].mean():.2f}", "×", "vs inviting at random", "normal"),
+            kpi("Invited", f"{len(top):,}", f"of {len(ranked):,}", f"{len(top) / max(len(ranked), 1):.0%} of students",
+                "K"),
+            kpi("Poor performers reached", f"{int(top[TARGET].sum())}", "students", "back-test on the test set",
+                "precision", f"{pct(prec)} precision"),
+            kpi("Failed units covered", f"{int(top['failed_units_2'].sum()):,}", "units",
+                "semester-2 units failed by the invited", "workload"),
+            kpi("Prevention pool", f"{len(prev)}", "invited", f"{int(prev[TARGET].sum())} of them poor in sem. 2",
+                "early help"),
         ])
         st.write("")
         c1, c2 = st.columns(2)
         with c1, st.container(key="card_actions"):
-            card_header("Actions for all students", "Top-K get 1-1 advising; the matrix assigns everyone else")
-            order = ["1-1 advising", "Waitlist for 1-1", "Group support", "Reminder / workshop", "No action"]
+            card_header("Actions for all students", "K students get 1-1 support; the matrix assigns everyone else")
+            order = [INVITED, "Waitlist for 1-1", "Group support", "Reminder / workshop", "No action"]
             st.altair_chart(donut(counts_for_donut(ranked["action"], order), "cat", "n", "students", order),
                             theme=None, width="stretch")
-            sup = top["support_type"].value_counts()
+            sup = top.groupby(["pool", "support_type"]).size()
             status_list("Suggested support among the invited",
-                        [(s, f"{int(n)} students", GREEN) for s, n in sup.items()])
+                        [(f"{p} · {s}", f"{int(n)} students", GREEN) for (p, s), n in sup.items()])
         with c2, st.container(key="card_matrix"):
-            card_header("Value × risk matrix", "Students by risk (threshold) and value (units enrolled)")
-            risk = np.where(ranked["p_dropout"] >= threshold, "High P(dropout)", "Low P(dropout)")
+            card_header("Workload × risk matrix", "Students by risk (threshold) and workload (semester-1 units enrolled)")
+            risk = np.where(ranked[P] >= threshold, "High risk", "Low risk")
             value = np.where(ranked[UNITS] >= value_cut, f"High units (≥{value_cut})", f"Low units (<{value_cut})")
             m = (ranked.assign(risk=risk, value=value).groupby(["value", "risk"])
-                 .agg(n=(TARGET, "size"), mean_p=("p_dropout", "mean"),
-                      invited=("action", lambda a: int((a == "1-1 advising").sum()))).reset_index())
+                 .agg(n=(TARGET, "size"), mean_p=(P, "mean"),
+                      invited=("action", lambda a: int((a == INVITED).sum()))).reset_index())
             m["label"] = m["n"].map("{:,} students".format) + "\n" + m["invited"].map("{} invited".format)
-            stats([(f"{int((risk == 'High P(dropout)').sum()):,}", "Above threshold"),
+            stats([(f"{int((risk == 'High risk').sum()):,}", "Above threshold"),
                    (f"{len(top):,}", "Invited (K)"), (f"{int((ranked['action'] == 'Waitlist for 1-1').sum())}", "Waitlist")])
             heat = alt.Chart(m).encode(
-                x=alt.X("risk:N", title=None, sort=["Low P(dropout)", "High P(dropout)"],
+                x=alt.X("risk:N", title=None, sort=["Low risk", "High risk"],
                         axis=alt.Axis(orient="top", labelAngle=0, labelFontSize=12)),
                 y=alt.Y("value:N", title=None, sort=[f"High units (≥{value_cut})", f"Low units (<{value_cut})"],
                         axis=alt.Axis(labelFontSize=12)))
             rects = heat.mark_rect(cornerRadius=10, stroke="#fff", strokeWidth=6).encode(
                 color=alt.Color("mean_p:Q", scale=alt.Scale(domain=[0, 1], range=["#dcfce7", GREEN_DARK]), legend=None),
                 tooltip=["value", "risk", alt.Tooltip("n:Q", title="students"), "invited",
-                         alt.Tooltip("mean_p:Q", title="mean P(dropout)", format=".0%")])
+                         alt.Tooltip("mean_p:Q", title="mean P(poor sem. 2)", format=".0%")])
             text = heat.mark_text(fontSize=13, fontWeight="bold", lineBreak="\n").encode(
                 text="label:N", color=alt.condition(alt.datum.mean_p > 0.5, alt.value("#fff"), alt.value(TEXT)))
             st.altair_chart(style(rects + text, height=380), theme=None, width="stretch")
 
-        show = ["rank", "student_id", "Course", UNITS, "pass_rate_1", "financial_issue", "p_dropout",
+        show = ["rank", "student_id", "pool", "Course", UNITS, "pass_rate_1", "financial_issue", P,
                 "priority", "support_type", "main_reasons"]
-        cfg = {"p_dropout": st.column_config.ProgressColumn("P(dropout)", min_value=0, max_value=1, format="percent"),
-               "pass_rate_1": st.column_config.NumberColumn("share passed", format="percent"),
+        cfg = {P: st.column_config.ProgressColumn("P(poor sem. 2)", min_value=0, max_value=1, format="percent"),
+               "pass_rate_1": st.column_config.NumberColumn("sem-1 share passed", format="percent"),
                UNITS: st.column_config.NumberColumn("units enrolled"),
                "priority": st.column_config.NumberColumn("priority", format="%.2f")}
         with st.container(key="card_topk"):
-            card_header(f"Top {len(top)}: invite to 1-1 advising", "Sorted by priority; main reasons from Logistic Regression")
+            card_header(f"{len(top)} students invited to 1-1 support",
+                        "Sorted by overall rank; main reasons come from the Logistic Regression itself")
             st.dataframe(top[show], hide_index=True, column_config=cfg, height=420)
-        zero = ranked[(ranked[UNITS] == 0) & (ranked["rank"] > k)].sort_values("p_dropout", ascending=False)
-        with st.container(key="card_zero"):
-            card_header(f"Enrolled in 0 units in semester 1, not in the top-K ({len(zero)})",
-                        "Sorted by P(dropout). Review separately: their priority score uses a value of 1 unit")
-            st.dataframe(zero[show], hide_index=True, column_config=cfg, height=300)
+        nxt = ranked[(ranked["pool"] == "Prevention") & (ranked["action"] != INVITED)].head(20)
+        with st.container(key="card_next"):
+            card_header("Prevention pool: next in line (not invited)",
+                        "Passed ≥ 50% of semester-1 units; highest priority among those left out")
+            st.dataframe(nxt[show], hide_index=True, column_config=cfg, height=300)
 
     # ------------------------------------------------------------ 3. Student profile
     elif page == "profile":
@@ -361,13 +397,15 @@ with main:
         with st.container(key="card_pick"):
             sid = st.selectbox("Select student (ordered by priority rank)", order.index,
                                format_func=lambda s: f"Student #{s}  ·  rank {int(order.loc[s, 'rank'])}  ·  "
-                                                     f"P(dropout) {order.loc[s, 'p_dropout']:.0%}")
+                                                     f"{order.loc[s, 'pool']}  ·  P {order.loc[s, P]:.0%}")
         s = order.loc[sid]
-        high = s["p_dropout"] >= params["threshold"]
+        high = s[P] >= params["threshold"]
         kpi_row([
-            kpi("P(dropout)", f"{s['p_dropout'] * 100:.1f}", "%", "Random Forest", "high" if high else "low", alert=high),
-            kpi("Priority rank", f"{int(s['rank'])}", f"of {len(students)}", "P × units ranking", "rank"),
-            kpi("Action", s["action"], "", f"at K = {params['default_k']}", "decision"),
+            kpi("P(poor semester 2)", f"{s[P] * 100:.1f}", "%", final["model"], "high" if high else "low", alert=high),
+            kpi("Priority rank", f"{int(s['rank'])}", f"of {len(students)}", f"{s['pool']} pool, rank {int(s['pool_rank'])}",
+                "rank"),
+            kpi("Action", s["action"], "", f"at K = {params['default_k']}, "
+                f"{params['recovery_share']:.0%} recovery", "decision"),
             kpi("Suggested support", s["support_type"], "", "from academic × financial group", "support"),
         ])
         st.write("")
@@ -376,7 +414,7 @@ with main:
             card_header("Semester-1 results", "Curricular units in the first semester")
             rows = [(c.replace("Curricular units 1st sem ", "").strip("()").capitalize(), f"{s[c]:g}", GREEN)
                     for c in SEM1_COLS]
-            rows += [("Share of units passed", pct(s["pass_rate_1"]), RED if s["pass_rate_1"] < 0.4 else GREEN),
+            rows += [("Share of units passed", pct(s["pass_rate_1"]), RED if s["pass_rate_1"] < POOL_CUT else GREEN),
                      ("Failed units", f"{int(s['failed_units_1'])}", RED if s["failed_units_1"] > 0 else GREEN)]
             status_list("Results", rows)
         with c2, st.container(key="card_fin"):
@@ -388,38 +426,63 @@ with main:
                 ("Scholarship holder", yn[s["Scholarship holder"]], GREEN),
                 ("Course", str(s["Course"]), GREEN), ("Age group", s["age_group"], GREEN),
                 ("Attendance", "Daytime" if s["Daytime/evening attendance"] == 1 else "Evening", GREEN)])
-            html('<p class="list-title">Main reasons (Logistic Regression)</p>' +
+            html('<p class="list-title">Main reasons (from the model)</p>' +
                  "".join(f'<span class="chip">{r.strip()}</span>' for r in str(s["main_reasons"]).split(",") if r.strip()))
-            st.caption(f"Actual outcome (known only because this is the test set): {s['Target']}")
+            st.caption(f"Actual result (known only because this is the test set): passed {s['pass_rate_2']:.0%} of "
+                       f"semester-2 units ({'poor' if s[TARGET] else 'not poor'}); final outcome: {s['Target']}")
+        st.caption("The probability is a statistical estimate from historical data, not a judgement of the student's ability.")
 
     # ------------------------------------------------------------ 4. Model performance
     else:
         kpi_row([
             kpi("ROC-AUC", f"{final['roc_auc']:.3f}", "", "test set, run once", "test"),
-            kpi("PR-AUC", f"{final['pr_auc']:.3f}", "", f"base rate {pct(students[TARGET].mean())}", "test"),
-            kpi("Recall", f"{final['recall'] * 100:.1f}", "%", f"{final['tp']} of {final['tp'] + final['fn']} dropouts",
-                "optimal"),
+            kpi("PR-AUC", f"{final['pr_auc']:.3f}", "", f"base rate {pct(final['base_rate'])}", "test"),
+            kpi("Recall", f"{final['recall'] * 100:.1f}", "%", f"{final['tp']} of {final['tp'] + final['fn']} poor performers",
+                "target 80%", alert=final["recall"] < 0.8),
             kpi("Precision", f"{final['precision'] * 100:.1f}", "%", f"threshold {final['threshold']:.2f}", "normal"),
         ])
         st.write("")
         c1, c2 = st.columns(2)
         with c1, st.container(key="card_atk"):
-            card_header("Precision@K: model vs baselines", "Share of invited students who truly drop out (test set)")
-            names = ["Model: P(dropout)", "B2 most failed units", "B3 debtor first", "B1 random"]
+            card_header("Precision@K: model vs baselines", "Share of invited students who were poor in semester 2 (test set)")
+            names = list(dict.fromkeys(curves["ranking"]))
             p100 = curves[curves["K"] == 100].set_index("ranking")["precision"]
-            stats([(pct(p100["Model: P(dropout)"]), "Model @ K=100"), (pct(p100["B2 most failed units"]), "B2 @ K=100"),
-                   (pct(p100["B1 random"]), "Random @ K=100")])
+            stats([(pct(p100[n]), f"{n.split(':')[0].split(' ')[0]} @ K=100") for n in names[:3]])
             lines = alt.Chart(curves).mark_line(strokeWidth=2.5, point=alt.OverlayMarkDef(size=28)).encode(
-                x=alt.X("K:Q", title="K (students invited)"),
+                x=alt.X("K:Q", title=f"K (students invited, out of {len(students)})"),
                 y=alt.Y("precision:Q", title=None, axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
                 color=alt.Color("ranking:N", sort=names,
-                                scale=alt.Scale(domain=names, range=[GREEN, "#14532d", "#86efac", "#9ca3af"])),
+                                scale=alt.Scale(domain=names, range=[GREEN, "#14532d", "#86efac", "#f59e0b", "#9ca3af"])),
                 tooltip=["ranking", "K", alt.Tooltip("precision:Q", format=".1%")])
-            base = alt.Chart(pd.DataFrame({"b": [students[TARGET].mean()]})).mark_rule(
+            base = alt.Chart(pd.DataFrame({"b": [final["base_rate"]]})).mark_rule(
                 color=RED, strokeDash=[4, 4], strokeWidth=1.5).encode(y="b:Q")
             st.altair_chart(style(lines + base, height=360), theme=None, width="stretch")
-        with c2, st.container(key="card_timing"):
-            card_header("Warning time", "CV ROC-AUC with admission / + semester 1 / + semester 2 information")
+        with c2, st.container(key="card_calib"):
+            calib = read_result("calibration_val.csv")
+            card_header("Calibration", "Predicted P vs observed share poor, validation set (10 equal-size bins)")
+            stats([(f"{final['brier']:.3f}", "Brier score (test)"), (pct(final["specificity"]), "Specificity (test)"),
+                   (f"{final['flagged']}", "Flagged at threshold")])
+            if calib is not None:
+                diag = alt.Chart(pd.DataFrame({"x": [0, 1], "y": [0, 1]})).mark_line(
+                    color=MUTED, strokeDash=[4, 4]).encode(x="x:Q", y="y:Q")
+                pts = alt.Chart(calib).encode(
+                    x=alt.X("mean_predicted:Q", title="mean predicted P", axis=alt.Axis(format="%")),
+                    y=alt.Y("observed_rate:Q", title="observed share poor", axis=alt.Axis(format="%")))
+                chart = diag + pts.mark_line(color=GREEN, strokeWidth=2.5) + pts.mark_circle(color=GREEN, size=90).encode(
+                    tooltip=[alt.Tooltip("mean_predicted:Q", format=".1%"), alt.Tooltip("observed_rate:Q", format=".1%")])
+                st.altair_chart(style(chart, height=320), theme=None, width="stretch")
+
+        c3, c4 = st.columns(2)
+        with c3, st.container(key="card_hard"):
+            card_header("The harder group", "Test students who passed ≥ 50% of semester-1 units: where the model beats the rules")
+            sub = read_result("subgroup_test.csv", index_col=0)
+            if sub is not None:
+                st.dataframe(sub.style.format("{:.3f}"), width="stretch")
+            status_list("Model comparison (5-fold CV on train, ROC-AUC)", [
+                (n, f"{r['roc_auc_mean']:.3f} ± {r['roc_auc_std']:.3f}", GREEN if "(main)" in n else MUTED)
+                for n, r in pd.read_csv(RES / "model_comparison.csv", index_col=0).iterrows()])
+        with c4, st.container(key="card_timing"):
+            card_header("Prediction time", "CV ROC-AUC at admission vs at the end of semester 1")
             timing = pd.read_csv(RES / "scenario_warning_time.csv", index_col=0).reset_index(names="time")
             stats([(f"{v:.3f}", t.replace(" (main)", "")) for t, v in zip(timing["time"], timing["roc_auc_mean"])])
             pts = alt.Chart(timing).encode(x=alt.X("time:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
@@ -429,7 +492,6 @@ with main:
                          tooltip=["time", alt.Tooltip("roc_auc_mean:Q", format=".3f"), alt.Tooltip("roc_auc_std:Q", format=".3f")])
                      + pts.mark_errorbar(color=GREEN_DARK).encode(y=alt.Y("lo:Q", title="CV ROC-AUC"), y2="hi:Q").transform_calculate(
                          lo="datum.roc_auc_mean - datum.roc_auc_std", hi="datum.roc_auc_mean + datum.roc_auc_std"))
-            st.altair_chart(style(chart, height=360), theme=None, width="stretch")
-            status_list("Model comparison (5-fold CV on train, ROC-AUC)", [
-                (n.replace("_", " "), f"{r['roc_auc_mean']:.3f} ± {r['roc_auc_std']:.3f}", GREEN if n == final["model"] else MUTED)
-                for n, r in pd.read_csv(RES / "model_comparison.csv", index_col=0).iterrows()])
+            st.altair_chart(style(chart, height=320), theme=None, width="stretch")
+        st.caption("The probability is a statistical estimate from historical data at one institution, "
+                   "not a judgement of a student's ability.")

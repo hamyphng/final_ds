@@ -1,287 +1,340 @@
-# Project plan: Early dropout warning and advising prioritisation (UCI Student Dropout, one file)
+# Project plan: Predicting semester-2 results and prioritising academic support (UCI 697, one file)
 
-**Title (for registration):**
-Data-Driven Decision Support for Student Retention Advising: Early Dropout Risk Prediction and Value-Based Prioritisation of Academic Advising using the UCI Predict Students' Dropout and Academic Success Dataset
+**Project title:**
+Student Performance Prediction for Academic Support: Identifying Students at Risk of Poor Semester-2 Results from Admission and Semester-1 Data
 
-**Managerial question:** At the end of semester 1, the academic advising office can meet only K students during semester 2. Who should be invited first so that the most students are kept, giving priority to the students whose dropout would cost the institution the most?
+**Management question:** At the end of semester 1, the advising office has only K one-to-one support sessions for semester 2. Which students should be invited first, based on their risk of **poor semester-2 performance**?
 
-**Decision-maker:** the head of student affairs or of the academic advising office (student success / academic advising manager).
+**Decision-maker:** head of the academic advising office.
 
-**Why the decision is semi-structured:** the model only says who is at high risk. The manager still has to weigh each student's personal situation, the right kind of support (academic, financial or psychological), advisors' available hours and fairness across student groups.
+**Why the problem is semi-structured:** the model only estimates who is at risk. The manager still has to choose the type of support, the number of sessions, and how to divide them between students who are already failing and students who show early signs of trouble.
 
-> Anything marked **[ADVANCED – optional]** is not needed for the basic version.
-> Figures marked "verified" were checked on the actual `data.csv`.
-
----
-
-## 0. How this maps to the churn pipeline
-
-| Churn project | This project |
-|---|---|
-| Customer | One student |
-| Churn = 1 | **Dropout** = 1 |
-| Behaviour features | Semester-1 results (units enrolled, units approved, average grade), tuition status, scholarship |
-| Customer value (CLV) | **Units enrolled in semester 1** (`Curricular units 1st sem (enrolled)`), a proxy for the tuition and progress lost if the student drops out |
-| Value × risk matrix | **Units × P(dropout)** matrix |
-| Limited retention budget | **K advising sessions** in semester 2 |
-| Choose customers to target | Choose the **top‑K students** to invite first |
-
-Of the options considered, this is the **closest in complexity to the fraud repo**: **one CSV file**, one binary classification, a stratified 60/20/20 split, 3 basic models, a threshold chosen on validation and a single test run. What is added is the decision step (matrix and top‑K) and the dashboard, because the course asks for a DSS.
+> Parts marked **[ADVANCED – optional]** are not needed for the basic version.
+> **Data** figures in this plan were counted on the real file (4,424 rows). **Model** figures marked *trial* come from trial runs on the training set (CV) and the validation set. The final numbers, including the single test-set run, are in `notebooks/dropout_dss.ipynb` and the README.
+> **Scope:** this is a retrospective early-warning study on **historical data from one institution**. The model applies only to students **enrolled in at least one semester-2 unit**, and it has not been validated at other institutions.
+> This version replaces the dropout version on `main` (notebook, dashboard, README). The slides and script still have to be updated.
 
 ---
 
-## Data
+## 0. Changes from the dropout version
 
-- **Source:** [UCI: Predict Students' Dropout and Academic Success (id 697)](https://archive.ics.uci.edu/dataset/697), file `data.csv`, CC BY 4.0 licence. Stored at `data/raw/data.csv`.
-- **Size (verified):** 4,424 students, 36 features and 1 `Target` column. No missing values, no duplicate rows.
-- **Context** (check on the UCI page): undergraduate students at a Portuguese polytechnic institution, several degree programmes, enrolled between 2008/09 and 2018/19.
-- **Reading notes (verified):** the file uses `;` as separator, so read it with `pd.read_csv("data.csv", sep=";")`. The column `Daytime/evening attendance` has a trailing tab, so run `df.columns = df.columns.str.strip()`.
-
-**Column groups (verified against the file):**
-
-| Group | Example columns | Known when |
-|---|---|---|
-| At admission | `Marital status`, `Application mode`, `Course`, `Daytime/evening attendance`, `Previous qualification (grade)`, `Admission grade`, `Age at enrollment`, `Gender`, `International`, parents' occupation and qualification | Enrolment day |
-| Financial | `Debtor`, `Tuition fees up to date`, `Scholarship holder` | Unclear when recorded (see Risks) |
-| Semester 1 | `Curricular units 1st sem (credited / enrolled / evaluations / approved / grade / without evaluations)` | End of semester 1 |
-| Semester 2 | `Curricular units 2nd sem (...)`, same structure | End of semester 2 |
-| Macroeconomic | `Unemployment rate`, `Inflation rate`, `GDP` | At enrolment |
-| Target | `Dropout`, `Enrolled`, `Graduate` | End of the programme |
-
-Categorical columns (`Course`, `Application mode`, parents' occupation…) are already coded as integers. The code tables are on the UCI page and in the original paper.
+| Part | Dropout version (current) | New version | Effort |
+|---|---|---|---|
+| Target | Dropout vs Graduate | `low_perf_2 = 1` if the student passes **less than 50%** of semester-2 units | Small |
+| Students | 3,630 (794 Enrolled removed) | **4,244** (Enrolled kept, 180 students with no semester-2 units removed) | Small |
+| Positive class | 39.1% | **24.4%** (1,034 students) | |
+| Features | All admission + financial + semester-1 columns | **7 variables** from those groups; full set for comparison | Small |
+| Semester-2 columns | Used in the "add semester 2" scenario | **Only used to build the target**, never as features | Drop that scenario |
+| Original `Target` column | The target | Never a feature, descriptive use only | Small |
+| Models | Dummy, LR, Decision Tree, Random Forest | **Logistic Regression only** (no tree or forest) | Less code |
+| CV and split | 5-fold, 60/20/20 | Keep the code, choose a new threshold | Re-run |
+| Baselines, top-K, matrix | B1/B2/B3, P × units | Same idea, new metrics | Medium |
+| Dashboard, slides, script | 4 pages, 15 slides | Same structure, new text, figures and numbers | Medium |
 
 ---
 
-## Step 1: Preprocessing and EDA
+## 1. Preprocessing and EDA
 
-**The most important design decision: prediction time = end of semester 1.**
-We stand at the end of semester 1 and use only **admission, financial and semester-1 information**. **No semester-2 columns**, because semester 2 has not happened yet when the decision is made. Using them would give nice results that are no longer an "early warning".
+**Prediction time = end of semester 1.** Use only admission, financial and semester-1 information.
 
 **Tasks**
-1. Read the file (`sep=";"`), clean the column names, check duplicates and missing values (verified: none of either).
-2. **Target:** `dropout = 1` if `Target == "Dropout"`, 0 if `"Graduate"`.
-3. **Drop the `Enrolled` group** (students still studying when the data was collected): we do not know whether they will graduate or drop out, so any label would be wrong. Report the number of rows dropped. Verified counts: Dropout 1,421, Enrolled 794, Graduate 2,209, so **3,630 rows remain with a dropout rate of 39.1%**.
-4. Drop the semester-2 columns (keep them aside for the Step 7 scenario).
-5. Extra semester-1 features (simple):
-   - `pass_rate_1` = `approved_1st / enrolled_1st` (0 if enrolled = 0)
-   - `failed_units_1` = `enrolled_1st - approved_1st`
-   - `no_eval_1` = 1 if `evaluations_1st == 0` (sat no exams)
-6. Categorical columns with many codes (`Course`, `Application mode`, parents' occupation): group rare codes (below about 1%) into "Other" before one-hot encoding. Decide which codes are rare on the training set only.
+1. Load the file and clean the column names (keep the existing code). There are no duplicate rows and no missing values.
+2. **Remove the 180 students with 0 units enrolled in semester 2**, because a pass rate cannot be computed for them.
+   - All 180 belong to `Course = 171` (Animation and Multimedia Design, 215 students in total). **All 12 of their curricular-unit columns are 0** in both semesters, yet 75 of them (42%) graduated. This most likely means the data was not recorded, not that they performed poorly. The dataset documentation does not explain it, so state it as an assumption.
+   - Describe this group in one line of the report: 77 dropped out, 75 graduated, 28 still enrolled.
+   - Do not label them as poor performers.
+3. Build the target:
 
-**EDA (charts to include)**
-- Dropout rate by `Course`, `Daytime/evening attendance`, `Scholarship holder`, `Debtor`, `Tuition fees up to date` and age group at enrolment.
-- Distribution of `pass_rate_1` and the semester-1 average grade, dropout vs graduate. This is the key chart: students who drop out usually fail many units already in semester 1.
-- Distribution of `Curricular units 1st sem (enrolled)`, i.e. "value".
-- Correlation matrix of the numeric variables.
+```python
+E2 = "Curricular units 2nd sem (enrolled)"
+A2 = "Curricular units 2nd sem (approved)"
+PASS_CUT = 0.5
 
-**Ethics note:** `Gender`, `Nacionality`, `International` and `Marital status` are sensitive. The basic version can **leave them out as features** and use them only to check for bias. State your choice clearly.
+df = raw[raw[E2] > 0].copy()
+df["pass_rate_2"] = df[A2] / df[E2]
+df["low_perf_2"] = (df["pass_rate_2"] < PASS_CUT).astype(int)
+```
 
-**Output:** Section 1 of `notebooks/dropout_dss.ipynb`, file `data/processed/clean.csv`.
+4. Rebuild the existing semester-1 columns: `pass_rate_1` (used in the model), `failed_units_1` (for baseline B2 and the ablation), `no_eval_1` (for segmentation).
+5. **Prevent leakage:** remove every `2nd sem` column, `pass_rate_2` and `Target` from the feature list, and add an `assert` that checks this.
 
----
+**Why 50%?** It is an **operational definition** chosen for this project, not a universal standard. The reason: failing more than half of the enrolled units is a clear difficulty that justifies a one-to-one session. Students at exactly 50% (135) are **not** counted as poor performers. Step 7 tests an 80% cut-off.
 
-## Step 2: Feature engineering
+**Why not predict the semester-2 average grade?** 690 students have a grade of 0 because they passed no units, while everyone else has 10 or more. The distribution splits in two, which does not suit linear regression.
 
-The data is a single file already at one row per student, so this step is **much lighter** than with OULAD:
-- The semester-1 features from Step 1 (`pass_rate_1`, `failed_units_1`, `no_eval_1`).
-- `financial_issue` = 1 if `Debtor == 1` or `Tuition fees up to date == 0`.
-- `age_group`: ≤ 20, 21 to 25, over 25.
-- One-hot encoding for categorical columns, scaling for numeric ones. Do this **inside a `Pipeline`** to avoid leakage during CV, as in the fraud repo.
+**Composition of the poor-performance group (include as a table)**
 
-**[ADVANCED – optional]** target encoding for `Course`; interaction between `financial_issue` and `pass_rate_1`.
+| Group | Students | Note |
+|---|---|---|
+| Took assessments but passed less than 50% of units | 813 | Needs academic support |
+| Took no assessments in semester 2 | 221 | 93% had already passed no units in semester 1; 220 eventually dropped out. Check whether they are still studying |
 
-**Output:** Section 2 of `notebooks/dropout_dss.ipynb`.
+**Suggested charts**
+- Distribution of `pass_rate_2`, with a line at 50%.
+- **Key chart:** poor semester-2 performance by semester-1 results:
 
----
+| Semester-1 pass rate | Students | Poor in semester 2 |
+|---|---|---|
+| 0% | 538 | **98%** |
+| Above 0 to below 50% | 310 | 75% |
+| 50% to below 80% | 635 | 26% |
+| 80% or more | 2,761 | 4% |
 
-## Step 3: Segmentation
-
-The basic version uses rules, with no clustering.
-
-**Academic groups** by `pass_rate_1`:
-- Good: ≥ 0.8
-- Medium: 0.4 to below 0.8
-- Weak: below 0.4, or sat no exams
-
-**Financial groups:**
-- Has an issue: `financial_issue = 1`
-- Fine: everyone else
-
-Combine them into 6 groups (academic × financial). Describe each group: number of students, dropout rate. The segmentation also suggests the **kind of support**: weak results call for tutoring or an academic advisor; financial issues call for a scholarship or a tuition payment plan.
-
-**Value groups** by `Curricular units 1st sem (enrolled)`: high, medium, low. Choose the cut points from percentiles in EDA.
-
-**[ADVANCED – optional]** K-means on the scaled features, choose k by elbow or silhouette, then name the clusters.
-
-**Output:** Section 3 of `notebooks/dropout_dss.ipynb`.
+- Poor-performance rate by tuition status (not up to date 62%, up to date 19%), debt (45% vs 22%), scholarship (7% vs 30%), and course.
 
 ---
 
-## Step 4: Predicting P(dropout)
+## 2. Feature engineering
 
-**Split as in the fraud repo:** stratified 60/20/20 into train, validation and test with a fixed `random_state` (verified sizes: 2,178 / 726 / 726). The data has no year-of-enrolment column, so a time-based split is not possible. State this as a limitation.
+The main model uses only **7 variables**, all numeric or 0/1, so no one-hot encoding is needed:
 
-**Models** (scikit-learn, inside a `Pipeline` with `StandardScaler` and `OneHotEncoder`):
-1. `DummyClassifier` as the floor.
-2. **Logistic Regression**: the easiest to explain. A negative coefficient on `pass_rate_1` means passing more units, less risk.
-3. **Decision Tree** (`max_depth` 3 to 5, so the tree can be drawn in the report, e.g. "passed under 40% of semester-1 units and owes tuition → very high risk").
-4. **Random Forest**.
+| Variable | Group |
+|---|---|
+| `pass_rate_1` | Semester 1 |
+| Semester-1 average grade | Semester 1 |
+| Semester-1 units enrolled | Semester 1 |
+| `financial_issue` (debtor, or tuition not up to date) | Financial |
+| `Scholarship holder` | Financial |
+| `Age at enrollment` | Admission |
+| `Admission grade` | Admission |
 
-**Model selection:** 5-fold stratified CV on train, main metric **ROC-AUC** (classes are fairly balanced, 39.1% dropout), with PR-AUC alongside. Light tuning with `GridSearchCV`.
+`failed_units_1` and semester-1 units passed are left out because they largely repeat `pass_rate_1` and make the coefficients hard to read. Scale with `StandardScaler` inside the `Pipeline`. Gender, nationality, marital status and international status are not used.
 
-**[ADVANCED – optional]**
-- Keep all 3 classes (Dropout / Enrolled / Graduate) as a multi-class problem.
-- XGBoost or LightGBM, SHAP.
-- Calibration.
-
-**Output:** Section 4 of `notebooks/dropout_dss.ipynb`, `models/best_model.joblib`, model comparison table.
+**Full version for comparison:** all admission, financial and semester-1 columns, with one-hot encoding and rare codes grouped (existing code).
 
 ---
 
-## Step 5: Evaluation
+## 3. Segmentation
 
-**Model metrics** (validation to choose, test run **once**)
-- ROC-AUC, PR-AUC, confusion matrix.
-- **Recall on the dropout class** matters more than precision: missing a student about to drop out is worse than inviting a student who is fine.
-- Choose the threshold on validation: the one with the best F1, or the one reaching recall ≥ 80%. Lock it, then run the test.
+Keep the 6 academic × financial groups, recalculated for the new target. Cells show the poor-performance rate:
 
-**Managerial metrics**
-- **Precision@K**: of the top K students, what share truly drop out.
-- **Lift@K** = Precision@K / overall dropout rate.
-- **Units@K**: total semester-1 units enrolled of the dropouts inside the top‑K, i.e. the "value targeted".
-- Compare with **current practice (baselines)** at the same K:
+| Semester-1 results | No financial issue | Financial issue |
+|---|---|---|
+| Good (≥ 80%) | 3% (n = 2,478) | 11% (n = 283) |
+| Medium (40% to below 80%) | 26% (n = 560) | 48% (n = 189) |
+| Weak (< 40% or no assessments) | 92% (n = 458) | 96% (n = 276) |
+
+Key point: a financial issue makes a large difference in the **medium** group, while risk in the weak group is already very high. The suggested support types (academic / financial / both) stay the same.
+
+Two different cut points are used on purpose: the academic groups (and so the support type) keep the 40% / 80% cuts of the dropout version, while the recovery / prevention pools (Step 6) and the "harder group" (Step 5) use 50%, the same cut as the target.
+
+---
+
+## 4. Model: Logistic Regression
+
+- Stratified 60/20/20 split on the new target, `random_state = 42`: **2,546 / 849 / 849**.
+- 5-fold CV on the training set. Tune one parameter only: regularisation strength.
+- Main metric: ROC-AUC, reported with **PR-AUC** because only 24% of students are in the positive class.
+- **Required baselines**, evaluated on the same folds and the same test set:
+  - **Dummy:** predicts the class rate; this is the floor.
+  - **Simple rule:** rank by lowest `pass_rate_1`, no model needed. This is the most important baseline.
+  - For top-K selection, compare with B1 to B4 in Step 5.
+
+**Trial results (CV on the training set)**
+
+| | ROC-AUC | PR-AUC |
+|---|---|---|
+| Baseline: Dummy | 0.500 | 0.244 |
+| Baseline: "lowest semester-1 pass rate" rule | 0.942 | 0.877 |
+| **Logistic, 7 variables (main)** | **0.953** | **0.899** |
+| Logistic, all variables | 0.955 | 0.908 |
+| Logistic, all variables without `Debtor` and `Tuition fees up to date` | 0.953 | 0.904 |
+| Logistic, admission information only (including scholarship) | 0.774 | 0.518 |
+
+**Ablation: are 7 variables enough?** (CV repeated 10 times)
+
+| Variables | ROC-AUC, all students | ROC-AUC, students who passed ≥ 50% of semester-1 units |
+|---|---|---|
+| `pass_rate_1` only | 0.940 | 0.811 |
+| 3 semester-1 academic variables | 0.946 | 0.837 |
+| 3 academic variables + financial issue, scholarship | 0.953 | 0.858 |
+| **7 variables (main)** | **0.953** | **0.856** |
+| 7 variables + `failed_units_1` | 0.953 | 0.858 |
+| 7 variables + units without evaluations | 0.952 | 0.856 |
+| 7 variables + semester-1 units passed | 0.953 | 0.858 |
+
+The "`pass_rate_1` only" row ranks students the same way as the simple rule. The small difference (0.940 vs 0.942) comes from how the folds are pooled.
+
+This table answers the question: **does information beyond semester-1 results improve prediction?** Yes, but only a little. The 7-variable set beats the 3 academic variables by 0.006 (95% CI: 0.002 to 0.010), and by 0.020 among students who passed at least 50% of semester-1 units (0.005 to 0.037). Most of the gain comes from financial issue and scholarship.
+
+Three takeaways:
+- The 7-variable model is only 0.002 below the full model, so choose the 7-variable model.
+- Dropping the tree models costs almost nothing: Random Forest reached 0.956 in a trial run.
+- The model beats the simple rule by only a small margin. Say so openly and show where the model helps (Step 5).
+
+**Interpretation:** trial coefficients (standardised variables). A negative sign means lower risk.
+
+| Variable | Coefficient |
+|---|---|
+| `pass_rate_1` | −1.91 |
+| Semester-1 average grade | −0.50 |
+| Scholarship holder | −0.39 |
+| Semester-1 units enrolled | −0.36 |
+| Financial issue | +0.34 |
+| Age at enrollment | +0.20 |
+| Admission grade | −0.16 |
+
+In the report, convert these to odds ratios, `exp(coefficient)`. For example, a one-standard-deviation increase in `pass_rate_1` multiplies the odds of poor performance by about 0.15. These are associations, not causal effects.
+
+**[OPTIONAL] Linear Regression** predicting `pass_rate_2` directly from the same 7 variables. Trial run: R² 0.74, mean absolute error (MAE) 0.12, or about 12 percentage points. Used for ranking, it reaches a ROC-AUC of 0.951, close to logistic. Logistic is still the better main model because it gives probabilities directly for the decision step, while about 6% of the linear predictions fall outside the 0 to 1 range.
+
+---
+
+## 5. Evaluation
+
+**Model metrics:** ROC-AUC, PR-AUC, recall, precision, specificity, F1, confusion matrix, number of students flagged.
+
+**Threshold:** the highest value that still reaches recall ≥ 80% on validation. Lock it, then run the test set **once**. The 80% figure is an **operational requirement we set ourselves**: we accept missing about 1 in 5 poor performers. Trial run: threshold about 0.46, 186 of 849 students flagged, recall 80%, precision 89%, specificity 97%, F1 0.84.
+
+**Calibration (required)**, because the probabilities feed directly into the decision:
+- Plot a calibration curve and compute the Brier score.
+- Trial run: Brier score **0.060** on validation, against 0.184 when predicting the overall rate for everyone. In CV on the training set, the probabilities match actual outcomes fairly well and are only somewhat low between 0.6 and 0.8 (predicted 69%, actual 80%). No extra calibration step is needed.
+
+**Decision metrics**
+- **Precision@K**, **Lift@K**, and **Failed units@K** (total semester-2 units actually failed by the students in the top K).
+- Baselines at the same K:
   - B1 Random.
   - B2 Most failed semester-1 units first.
-  - B3 Debtors first, then by failed units.
+  - B3 Students with a financial issue first.
+  - **B4 Lowest semester-1 pass rate first**, the strongest rule.
 
-The test set has 726 students. Try K = 50, 100, 150.
+**Always report K with its percentage.** The data covers students who enrolled over 11 academic years (2008/09 to 2018/19), about 400 per year on average. K = 100 per semester is therefore about 25% of one intake. Trial precision on validation:
 
-**Output:** Section 5 of `notebooks/dropout_dss.ipynb`, model table, ROC/PR curves, Precision@K by K (model vs 3 baselines).
+| Share invited | K out of 849 | Logistic (ranked by P) | B4 | B2 |
+|---|---|---|---|---|
+| 2.4% | 20 | 100% | 100% | 100% |
+| 12% | 100 | 100% | 100% | 97% |
+| 23% (close to a real intake) | 195 | 86% | 86% | 84% |
+
+Across all students, the model and the simple rule are **almost equal**. This is why the harder group must be reported separately.
+
+**Students who passed at least 50% of semester-1 units** (3,396 students, of whom 272 performed poorly in semester 2). Trial precision from CV on the 2,043 such students in the training set:
+
+| K | Logistic (ranked by P) | B4 | B2 |
+|---|---|---|---|
+| 60 (3%) | 52% | 52% | 30% |
+| 102 (5%) | 47% | 42% | 35% |
+| 240 (12%) | 35% | 32% | 29% |
+
+The base rate in this group is 8%. ROC-AUC is 0.856, against 0.818 for B4. State this plainly in the report: the model beats the best rule by **a small margin**, mainly in this group and when K is large enough. Its other benefit is that it gives a probability and reasons for each student.
 
 ---
 
-## Step 6: Decision (priority matrix and top‑K)
+## 6. Decision
 
-**6a. Value × risk matrix** (as in churn)
+```
+priority_score = P(poor semester-2 performance) × units_enrolled_1st_sem
+```
 
-|  | Low P(dropout) | High P(dropout) |
+This is a **workload-weighted priority score**. Do **not** call it the "expected number of failed units", because P is the probability of poor performance, not the probability of failing each unit.
+
+After removing the 180 students, nobody has 0 semester-1 units, so the old floor of 1 unit (`max(units, 1)`) and the dashboard's separate list of 0-unit students are no longer needed.
+
+- Semester-1 units are used because the decision is made at the end of semester 1. They are a good proxy for semester 2: 82% of students have the same number of units in both semesters, and the correlation is 0.92.
+- Trial run, selecting the top 300 of 2,546 students (12%, CV):
+
+| Ranked by | Precision | Failed units@K |
 |---|---|---|
-| **High units** | Monitor: reminder email, workshop invitation | **Invite to 1-1 advising now** |
-| **Low units** | No action needed | Group support (tutorial sessions, email) |
+| P | 98% | 1,641 |
+| P × semester-1 units | 97% | 1,707 |
 
-The high/low P boundary is the threshold from Step 5; the value boundary is the cut point from Step 3.
+The manager chooses between reaching slightly more at-risk students (P) and covering more failed units (P × units). The dashboard has a switch for this. Sort in descending order and take the top K; the default K = 100 is an assumption.
 
-**6b. Priority score and top‑K**
+**Workload × risk matrix:** keep the 4 cells from the existing version. The risk boundary is the new threshold.
 
-```
-priority_score = P(dropout) × max(units_enrolled_1st_sem, 1)
-```
+**Split K into 2 pools (new, recommended):**
+- **Recovery:** students who passed less than 50% of semester-1 units. Their risk is obvious; first check whether they are still studying.
+- **Prevention:** students who passed at least 50%, but whose P is high compared with the rest of their group.
 
-**Why the floor of 1:** 152 students (verified) enrolled in 0 units in semester 1, and 50.7% of them drop out, against 39.1% overall. Without the floor their score is always 0 and they could never be invited. With it they are ranked like a student enrolled in 1 unit. Units@K still uses the real number of units.
+Reason: with a single ranking, the top 100 would be almost entirely students who had already failed heavily in semester 1. The split (for example 70/30) is the manager's choice, so make it a slider. This is also the clearest semi-structured part of the DSS.
 
-Sort descending and take the first K. No solver is needed: when every advising session costs the same, the knapsack reduces to sorting. Default K = number of advisors × sessions per advisor per semester. This is an **assumption** and becomes a slider on the dashboard.
-
-Attach a **suggested type of support** from the Step 3 segmentation (academic / financial / both) to every student on the list.
-
-**Limitation to state clearly:** the data has no record of who was advised, so we **cannot measure** whether advising keeps students. We can only measure whether the list **targets the right people**.
-
-**[ADVANCED – optional]**
-- Assume a save rate s (e.g. 20%) and a fee per unit, then compute "expected tuition retained". All numbers are assumptions and need a sensitivity analysis.
-- Two kinds of resources (academic advising hours and a financial support fund) with separate limits, solved with PuLP.
-
-**Output:** Section 6 of `notebooks/dropout_dss.ipynb`.
+**Limitation:** the data does not record who received advising. We can only measure whether the list **targets the right students**, not whether support improves their results.
 
 ---
 
-## Step 7: Scenarios (what-if)
+## 7. Scenarios
 
-The basic version has 3 scenarios:
-1. **Warning time:** rerun the model with 3 feature sets:
-   - (a) admission information only
-   - (b) plus semester 1, the main option
-   - (c) plus semester 2
-   An earlier warning leaves more time to act but the model is less accurate. Plot ROC-AUC across the 3 points. This is the most important managerial trade-off in the project.
-2. **Change K:** how does the number of dropouts reached change?
-3. **Rank by P or by P × units:** how much does the list change?
+1. **Prediction time:** at admission vs the end of semester 1. The old "add semester 2" scenario must be dropped.
+2. **Change K:** 50 / 100 / 200, always with the percentage of students.
+3. **Recovery/prevention split:** 100/0, 70/30, 50/50.
+4. **Poor-performance cut-off:** 50% vs 80%. This checks whether the conclusions depend on the cut-off:
 
-**[ADVANCED – optional]** fairness check (recall by gender, age, nationality); bootstrap confidence intervals for Precision@K.
+| Cut-off | Poor-performance rate | Logistic, 7 variables, ROC-AUC (trial) | `pass_rate_1` rule |
+|---|---|---|---|
+| Below 50% (main) | 24% | 0.953 | 0.942 |
+| Below 80% | 39% | 0.911 (full model: 0.921) | 0.886 |
 
-**Output:** Section 7 of `notebooks/dropout_dss.ipynb`.
-
----
-
-## Step 8: DSS dashboard (Streamlit)
-
-The app only reads the saved model and results and does not retrain.
-
-| Page | Contents | What the manager does |
-|---|---|---|
-| 1. Overview | Dropout rate by course, scholarship, tuition status; the 6 academic × financial groups | Understand the situation |
-| 2. Advising list | K slider, course filter, rank by P or P × units; top‑K table with suggested support; value × risk matrix; separate list of students enrolled in 0 units who are not in the top‑K, sorted by P | **Decide**: whom to invite and what support to offer |
-| 3. Student profile | Pick a student: semester-1 results, finances, P(dropout), main reasons (LR coefficients or tree path) | Review each case |
-| 4. Model performance | Model table, Precision@K vs baselines, results at the 3 warning times | Decide whether to trust the model |
-
-**[ADVANCED – optional]** a "try a student" page: enter semester-1 results and finances by hand to see how P(dropout) changes, e.g. "what if they got a tuition payment plan".
+**[ADVANCED – optional]** fairness check by gender and age; bootstrap confidence intervals for Precision@K.
 
 ---
 
-## Folder structure
+## 8. Dashboard, slides, script
 
-Notebook-only: every function lives in the notebook, in the section where it is first used. `app/` holds the dashboard, which repeats only the two ranking rules it re-applies live.
+**Dashboard (keep 4 pages)**
 
-```
-ds_proj/
-├── data/
-│   ├── raw/           # data.csv (not committed)
-│   └── processed/     # clean.csv (not committed)
-├── notebooks/
-│   └── dropout_dss.ipynb   # all steps, one section per step
-├── models/
-├── results/           # CSV tables
-├── figures/           # PNG charts for the report
-├── app/               # Streamlit
-├── requirements.txt
-└── README.md
-```
-
----
-
-## Suggested timeline (estimate, adjust to your deadline)
-
-| Week | Work |
+| Page | Changes |
 |---|---|
-| 1 | Steps 1, 2, 3: read the file, EDA, features, segmentation |
-| 2 | Steps 4, 5: 3 models, threshold, test evaluation |
-| 3 | Steps 6, 7: matrix, top‑K, baselines, warning-time scenario |
-| 4 | Step 8: dashboard, report, slides |
+| 1. Overview | Replace the dropout rate with the poor semester-2 performance rate; 6 new groups |
+| 2. Support list | Add a slider for the recovery/prevention split; replace the 0-unit list with "prevention pool: next in line" |
+| 3. Student profile | Replace P(dropout) with P(poor semester-2 performance). The top 3 reasons for **each student** = coefficient × that student's standardised value (as section 6.3 of the existing notebook already does), now taken from the prediction model itself |
+| 4. Model performance | New tables, results for both groups, calibration curve, no semester-2 scenario. Add a note: the probability is a statistical estimate, not a judgement of a student's ability |
 
-The data is small, so every step runs in seconds. You may finish faster than this schedule.
+**Slides (keep the 15 slides in the same order)**
 
----
-
-## Risks and mitigations
-
-| Risk | Effect | Mitigation |
-|---|---|---|
-| Using semester-2 columns in the main model | No longer an early warning; falsely good results | Drop semester 2; use it only in scenario (c) |
-| Unclear when `Debtor` and `Tuition fees up to date` were recorded | They may carry future information | State it as an assumption; also run a version without these 2 columns and compare |
-| Dropping the Enrolled group | Smaller sample, possible bias | State it; multi-class version is listed as advanced |
-| Students with 0 units enrolled score 0 under P × units | High-risk students can never be invited | Floor the value at 1 unit (Step 6b) |
-| Small data (3,630 rows) | Test results fluctuate | Report CV scores as mean ± standard deviation |
-| No year of enrolment, random split | Cannot check whether the model works for later cohorts | State it as a limitation |
-| No intervention data | Cannot prove how many students are kept | Evaluate targeting only |
-| Seen as a duplicate of the class churn topics (#15, #24) | Topic must change | Stress the different domain, data and decision (academic advising and financial support); ask the lecturer early |
+| Slide | Work |
+|---|---|
+| 1 Cover | New title and question |
+| 2–3 Data | 4,244 students, new target, why 180 students were removed |
+| 4–5 EDA | Redraw the figures; slide 5 uses the key chart from Step 1 |
+| 6 Segmentation | New 6-group table |
+| 7 Models | Replace the 4-model table with Dummy, simple rule, 7-variable logistic, full logistic |
+| 8 Interpretation | Odds-ratio table for the 7 variables, replacing the Random Forest importance chart |
+| 9–10 Test, Precision@K | New numbers, calibration, both groups, comparison with B4 |
+| 11 Decision | Add the two-pool split |
+| 12 Scenarios | Remove the semester-2 scenario, add the 80% cut-off |
+| 13–15 | New conclusions and limitations; the Questions slide stays |
 
 ---
 
-## Pre-submission checklist
+## Order of work
 
-- [ ] Main model uses no semester-2 columns
-- [ ] Enrolled group dropped and the number of rows dropped reported
-- [ ] Stratified 60/20/20 split, preprocessing inside a Pipeline, test run only once
-- [ ] Dummy plus 3 managerial baselines included
-- [ ] ROC-AUC, PR-AUC, recall, Precision@K, Lift@K, Units@K reported
-- [ ] Value × risk matrix and top‑K with suggested support type
-- [ ] Warning-time scenario at 3 points (admission / semester 1 / semester 2)
-- [ ] Dashboard runs with a K slider
-- [ ] Assumptions (K, units as value, timing of the financial columns) and limitations stated
+1. ~~Change the target and column lists in the notebook, add the leakage `assert`.~~ Done (on `main`).
+2. ~~Re-run Steps 1 to 5, lock the 7-variable logistic model and the threshold, run the test set once.~~ Done.
+3. ~~Update Steps 6 and 7 (two-pool split, 80% cut-off).~~ Done.
+4. ~~Update the dashboard and README.~~ Done.
+5. Update the slides and script **only after the numbers are final**.
+
+---
+
+## Risks and likely questions
+
+| Question / risk | Answer |
+|---|---|
+| "How is this different from predicting dropout?" | The target is academic performance in one semester, not the final outcome. Admit that the two overlap heavily: 876 of the 1,034 poor performers (85%) eventually dropped out. But 468 of the 1,344 dropouts (35%) did **not** perform poorly in semester 2. |
+| "Does taking no assessments count as poor performance?" | 221 students took no assessments in semester 2 (21% of the poor-performance group) and may already have left. Keep them in the target and say so clearly. |
+| "Isn't semester 1 enough to know?" | Yes for students who already failed heavily. The model is more useful for students who passed at least 50% of semester-1 units. |
+| Leakage from semester 2 | All semester-2 columns and `Target` are banned as features, with an `assert`. |
+| Unclear when `Debtor` and `Tuition fees up to date` were recorded | Run a version without these 2 columns. In a trial with the full model, ROC-AUC fell by only 0.002. |
+| "Why not a more complex model?" | Random Forest was tried: 0.956 vs 0.953. The gap is smaller than the variation between folds (about 0.01), and logistic can explain each student's score. |
+| "Is K = 100 realistic?" | The data covers 11 intake years, about 400 students per year, so K = 100 is about 25% of one intake. Always report K with its percentage. |
+| Data from one institution only | Do not generalise to other institutions; list it as a limitation. |
+| No enrolment-year column | Only a random split is possible; list it as a limitation. |
+
+---
+
+## Checklist
+
+- [x] The 180 students with 0 semester-2 units are removed and the reason is stated; Enrolled students are kept
+- [x] No semester-2 column or `Target` among the features
+- [x] All baselines included: Dummy, `pass_rate_1` rule, and B1/B2/B3/B4 for top-K
+- [x] Calibration curve and Brier score included
+- [x] Ablation table and poor-performance composition table included
+- [x] K always reported with its percentage
+- [x] Scope stated: enrolled in semester-2 units, one institution, historical data
+- [x] Results reported for all students and for those who passed at least 50% of semester-1 units
+- [x] Test set run once, after the model and threshold are locked
+- [x] 80% cut-off scenario included
+- [ ] No numbers from the dropout version left in the slides, script, dashboard or README (dashboard and README done; slides and script still to do)
+- [x] Overlap with dropout stated clearly
+
+**Data source:** [UCI 697](https://archive.ics.uci.edu/dataset/697), CC BY 4.0, the same `data.csv` already in use. Intake years: [original data paper](https://www.mdpi.com/2306-5729/7/11/146).

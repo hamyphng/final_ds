@@ -1,0 +1,5 @@
+,invited,precision,poor_reached,failed_units,invited_prevention,poor_reached_prevention
+single ranking,100.0,0.98,98.0,565.0,1.0,0.0
+100/0,100.0,0.99,99.0,567.0,0.0,0.0
+70/30,100.0,0.81,81.0,504.0,30.0,12.0
+50/50,100.0,0.68,68.0,452.0,50.0,19.0

@@ -1,0 +1,4 @@
+,roc_auc,precision@20 (3%),precision@50 (7%),precision@100 (15%)
+Model: P,0.831,0.45,0.42,0.29
+B4 lowest pass rate,0.757,0.35,0.34,0.29
+B2 most failed units,0.733,0.15,0.24,0.23
